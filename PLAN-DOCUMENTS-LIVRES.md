@@ -2,7 +2,7 @@
 
 > Statut : **planification, rien n'est codé**. Ce document sert de feuille de route pour une implémentation future.
 > Rédigé le 2026-12-21. Mis à jour le même jour : ajout des phases préalables 0a (mise à jour de Node.js) et 0b (passage de Gulp à esbuild).
-> Mis à jour le 2026-12-22 : base MongoDB de test `tmp/decouverto-mongo.gz` (§7.1) et reprise des données de l'ancien site `decouverto-reader` (§9).
+> Mis à jour le 2026-12-22 : base MongoDB de test `tmp/decouverto-mongo.gz` et remplacement de waterline (§7.1), reprise des données de l'ancien site `decouverto-reader` (§9).
 
 ---
 
@@ -268,15 +268,65 @@ Sur le modèle exact des écrans chansons ([public/javascripts/admin/](public/ja
 
 | Dépendance | Risque | Comment vérifier |
 |---|---|---|
-| `waterline` 0.10 + `sails-mongo` 0.12, qui embarquent le pilote `mongodb` 2.2 (2017) | **Élevé** : sert au modèle `users`, donc à la connexion à l'admin | Connexion ; création, modification et suppression d'un utilisateur |
-| `connect-mongodb-session` 1.4, qui embarque le pilote `mongodb` ~2.2 | **Élevé** : sessions de l'admin | Connexion ; la session est conservée après un redémarrage |
 | `decompress-zip` 0.3 | Moyen | Publication et remplacement du ZIP d'une randonnée |
 | `multer` 1.x, `nodemailer` 4, `node-schedule` 1, `helmet` 3, `passport` 0.4 | Faible (avertissements de dépréciation possibles) | Envois de fichiers ; mail de statistiques (`/api/force-tasks`) ; tâche hebdomadaire |
 
-**Plan B si la partie MongoDB ne fonctionne plus**
-1. Mettre `connect-mongodb-session` à jour vers sa dernière version, qui utilise un pilote récent.
-2. Remplacer `waterline` + `sails-mongo` par le pilote officiel `mongodb`. Il n'y a qu'un modèle (`users` : e-mail et mot de passe haché), donc la réécriture reste petite. Elle touche [models/](models/) et les appels dans `app.js`, `routes/admin.js`, `policies/auth.js` et la tâche planifiée de `bin/decouverto-website`.
-3. Garder `password-hash-and-salt` pour que les mots de passe existants restent valides.
+L'accès à MongoDB n'apparaît pas dans ce tableau : il est remplacé (voir ci-dessous).
+
+#### Accès à MongoDB : remplacement de waterline (décision du 2026-12-22)
+
+Garder `waterline` 0.10, `sails-mongo` 0.12 et `connect-mongodb-session` 1.4, qui reposent sur le pilote `mongodb` 2.2 (2017), **n'est pas un objectif**. Ce qui compte, c'est que la base garde les mêmes fonctionnalités. On remplace donc ces bibliothèques directement pendant la phase 0a, sans tester d'abord l'ancienne pile.
+
+**Contrat fonctionnel** (critères d'acceptation) :
+1. **Premier démarrage, base vide** : le serveur crée la base `decouverto`, la collection `users` et un index unique sur `email`. La collection `sessions` est créée par le gestionnaire de sessions.
+2. **Base existante** (démarrages suivants, ou base restaurée depuis le dump) : rien n'est créé, modifié ni supprimé. La structure existante est utilisée telle quelle.
+3. **Données existantes** : les comptes du dump fonctionnent sans migration. Les documents gardent la même forme, et les mots de passe actuels restent valides.
+4. **Mêmes fonctionnalités** :
+   - création du premier compte quand il n'en existe aucun (`/admin/users/new`) ;
+   - connexion et déconnexion ;
+   - liste, création, modification et suppression des comptes (on ne peut pas supprimer son propre compte) ;
+   - envoi du mail de statistiques à tous les comptes.
+
+**Structure observée dans le dump** (serveur MongoDB 4.4.4) :
+
+| Collection | Documents | Forme | Index |
+|---|---|---|---|
+| `users` | 3 | `{ _id: ObjectId, email: string, password: string }` | `_id_` seulement |
+
+- **Il n'y a aucun index unique sur `email`**, car waterline, en mode `migrate: 'safe'`, n'a jamais créé d'index. L'unicité de l'e-mail est donc vérifiée **dans le code**, par une recherche avant chaque création ou modification. Le comportement est ainsi le même, que l'index existe (base créée par le nouveau code) ou non (base du dump).
+- Il n'y a pas de collection `sessions` dans le dump : elle se crée à la première connexion.
+- Les mots de passe sont au format de `password-hash-and-salt`. On **garde cette bibliothèque** pour vérifier les hachages existants.
+
+**Remplacement**
+
+| Avant | Après |
+|---|---|
+| `waterline` 0.10 + `sails-mongo` 0.12 + dossier [models/](models/) | pilote officiel `mongodb` 7.x (7.10.1 au 2026-12-22, Node ≥ 20.19) et un module `libs/db.js` |
+| `connect-mongodb-session` 1.4 | `connect-mongo` 6.x, branché sur le même client MongoDB : un seul pilote, une seule connexion |
+
+- On écarte `connect-mongodb-session` 5 parce qu'il dépend de `mongodb` 5.x ou 6.x : deux pilotes cohabiteraient.
+- **Compatibilité serveur** : vérifier dans la matrice de compatibilité du pilote que la version 7.x gère MongoDB 4.4. Sinon, épingler la dernière 6.x.
+
+**Le module `libs/db.js`**
+- **Connexion** : il se connecte à `mongodb://<hôte>:27017/decouverto`, avec l'hôte `mongo` sous Docker et `localhost` sinon (`libs/is-docker.js`, comme aujourd'hui).
+- **Au démarrage** : si la collection `users` n'existe pas, il la crée avec l'index unique sur `email`. Sinon, il ne touche à rien.
+- **Opérations exposées** (celles qu'utilise le code actuel) :
+  - `list()`, `count()` et `findByEmail(email)` ;
+  - `create({ email, password })` : hache le mot de passe, et refuse un e-mail déjà pris ;
+  - `update(email, { email, password })` : hache le mot de passe s'il est fourni, et refuse un nouvel e-mail déjà pris ;
+  - `remove(email)`.
+- **Forme des documents** : elle reste `{ _id, email, password }`.
+
+**Appels à adapter** (tous les usages actuels de `app.models.users`) :
+- [bin/decouverto-website](bin/decouverto-website) : `models.waterline.initialize(...)` devient `db.connect()`, puis le serveur démarre. La tâche hebdomadaire récupère la liste des comptes pour le mail.
+- [app.js](app.js) : le gestionnaire de sessions, ainsi que `deserializeUser` et la stratégie locale de passport (recherche par e-mail).
+- [policies/auth.js](policies/auth.js) : nombre de comptes (détection du premier démarrage).
+- [routes/admin.js](routes/admin.js) : liste, lecture, création, modification et suppression.
+- [routes/users-api.js](routes/users-api.js) : liste, lecture, création et suppression.
+- [routes/force-tasks-api.js](routes/force-tasks-api.js) : liste des comptes pour le mail.
+- Supprimer [models/](models/), ainsi que les dépendances `waterline`, `sails-mongo` et `connect-mongodb-session`.
+
+**Bascule** : les sessions ouvertes au moment du changement sont perdues. Il suffit de se reconnecter.
 
 **Hors périmètre** (à traiter plus tard, dans une mise à jour de sécurité) : `ejs` 2, `multer` 1, `helmet` 3, `passport` 0.4 et le serveur `mongo:4.4`, qui n'est plus maintenu.
 
@@ -284,10 +334,8 @@ Sur le modèle exact des écrans chansons ([public/javascripts/admin/](public/ja
 
 #### Base MongoDB de test : `tmp/decouverto-mongo.gz`
 
-- **Contenu** : un dump de la base MongoDB `decouverto`, au format archive de `mongodump` compressé en gzip (`--archive --gzip`). Il est petit (environ 1 Ko), car MongoDB ne sert qu'aux comptes de l'admin (`users`), et éventuellement aux sessions. Les randonnées, chansons, documents et livres sont stockés dans des fichiers JSON, pas dans MongoDB.
-- **Usage** : base de test pour toutes les phases, en particulier :
-  - la recette de la phase 0a ;
-  - le plan B : les comptes du dump doivent pouvoir se connecter avec leur mot de passe actuel.
+- **Contenu** : un dump de la base MongoDB `decouverto`, au format archive de `mongodump` compressé en gzip (`--archive --gzip`). Il est petit (environ 1 Ko) : une seule collection, `users`, avec 3 comptes, et aucune session (structure détaillée ci-dessus). Les randonnées, chansons, documents et livres sont stockés dans des fichiers JSON, pas dans MongoDB.
+- **Usage** : base de test pour toutes les phases, en particulier pour vérifier le contrat fonctionnel de l'accès à MongoDB (ci-dessus). Les 3 comptes doivent pouvoir se connecter avec leur mot de passe actuel.
 - **Restauration en dev**, sur la base de dev uniquement (`--drop` remplace les collections existantes). Ces commandes fonctionnent aussi bien sous PowerShell que sous bash :
   ```sh
   docker compose -f docker-compose-dev.yml cp tmp/decouverto-mongo.gz mongo:/tmp/decouverto-mongo.gz
@@ -502,20 +550,23 @@ Dans ce dépôt-ci, il faut aussi remplacer les liens vers l'ancien site (§5.4)
 
 ## 11. Plan de livraison par phases
 
-### Phase 0a : mise à jour de Node.js (§7.1)
+### Phase 0a : mise à jour de Node.js et de l'accès à MongoDB (§7.1)
 - [ ] Protéger le dump : ajouter `tmp` et `.env` à `.dockerignore`, et remplacer la ligne `tmp/decouverto-mongo.gz` du `.gitignore` par `tmp/`.
 - [ ] Restaurer la base de test `tmp/decouverto-mongo.gz` dans le MongoDB de dev, **avant** la montée de version, pour disposer d'un point de comparaison.
 - [ ] Ajouter `.nvmrc` (`26`) et le champ `engines` ; installer Node 26 en local.
 - [ ] Passer le Dockerfile en `node:26` et reconstruire l'image ; ajouter le volume anonyme `node_modules` dans `docker-compose-dev.yml`.
 - [ ] Ne garder qu'un fichier de verrouillage, `package-lock.json`, régénéré ; supprimer `npm-shrinkwrap.json`.
-- [ ] Recette serveur :
-  - [ ] connexion à l'admin avec un compte de la base de test, et session conservée après un redémarrage ;
-  - [ ] gestion des utilisateurs ;
+- [ ] Remplacer `waterline`, `sails-mongo` et `connect-mongodb-session` par le pilote `mongodb` et `connect-mongo`, via `libs/db.js` ; adapter les 6 fichiers appelants et supprimer `models/`.
+- [ ] Recette de l'accès à MongoDB (contrat fonctionnel, §7.1) :
+  - [ ] **base vide** : la structure est créée (collection `users`, index unique sur `email`) et `/admin` propose de créer le premier compte ;
+  - [ ] **base du dump** : les 3 comptes se connectent avec leur mot de passe actuel. Un second démarrage ne modifie rien : la base n'a toujours que l'index `_id_` ;
+  - [ ] liste, création, modification et suppression des comptes ; un e-mail déjà pris est refusé ; impossible de supprimer son propre compte ;
+  - [ ] session conservée après un redémarrage du serveur.
+- [ ] Recette du reste du serveur :
   - [ ] publication du ZIP d'une randonnée et envoi d'une chanson ;
   - [ ] mail de statistiques.
-- [ ] Si la partie MongoDB ne fonctionne plus : appliquer le plan B (§7.1).
 - [ ] Mettre Node à jour sur l'hôte systemd, si ce mode de déploiement est encore utilisé.
-- **Critère de fin** : le site et l'admin fonctionnent sous Node 26, en dev (Docker) comme en production, sans erreur au démarrage.
+- **Critère de fin** : le site et l'admin fonctionnent sous Node 26, en dev (Docker) comme en production, sans erreur au démarrage. Le contrat fonctionnel de la base est respecté.
 
 ### Phase 0b : passage de Gulp à esbuild + Lightning CSS (§7.2)
 - [ ] Écrire `scripts/build.mjs` : bundles classiques, CSS, HTML, et modes `build` / `--watch` / `--only`.
@@ -576,6 +627,7 @@ Dans ce dépôt-ci, il faut aussi remplacer les liens vers l'ancien site (§5.4)
 ### Décisions prises
 
 - **2026-12-22 — Téléchargement des documents repris : autorisé.** Les 10 documents de l'ancien site sont importés avec `downloadable: true`, alors que l'ancien site était conçu pour empêcher le téléchargement (§9.1). Les nouveaux documents ont aussi `true` par défaut, comme le prévoit la demande initiale. L'admin peut désactiver le téléchargement document par document.
+- **2026-12-22 — Accès à MongoDB : pas d'obligation de garder waterline.** On peut remplacer `waterline`, `sails-mongo` et `connect-mongodb-session` (pilote `mongodb` 2.2) à deux conditions. D'abord, la base et sa structure sont créées au premier démarrage seulement. Ensuite, tout fonctionne avec les données du dump. Le plan les remplace directement par le pilote `mongodb` et `connect-mongo` (§7.1).
 
 ### Questions ouvertes
 
@@ -598,7 +650,7 @@ Dans ce dépôt-ci, il faut aussi remplacer les liens vers l'ancien site (§5.4)
 | [dockerfile](dockerfile) | `FROM node:26` |
 | [docker-compose-dev.yml](docker-compose-dev.yml) | + volume anonyme `/usr/src/app/node_modules` |
 | [decouverto-website.service](decouverto-website.service) | Node de l'hôte à mettre à jour (si ce mode est utilisé) |
-| [package.json](package.json) | + `engines`, `browserslist` ; scripts `build` / `serve` / `--only` ; − Gulp et browserify ; + `esbuild`, `lightningcss`, `browserslist`, `html-minifier-terser`, `pdfjs-dist` |
+| [package.json](package.json) | + `engines`, `browserslist` ; scripts `build` / `serve` / `--only` ; − Gulp et browserify ; − `waterline`, `sails-mongo`, `connect-mongodb-session` ; + `mongodb`, `connect-mongo`, `esbuild`, `lightningcss`, `browserslist`, `html-minifier-terser`, `pdfjs-dist` |
 | [npm-shrinkwrap.json](npm-shrinkwrap.json) | supprimé |
 | [package-lock.json](package-lock.json) | régénéré (npm de Node 26) |
 | [gulpfile.js](gulpfile.js) | supprimé |
@@ -609,8 +661,11 @@ Dans ce dépôt-ci, il faut aussi remplacer les liens vers l'ancien site (§5.4)
 | `scripts/import-reader.mjs` | nouveau : import ponctuel des documents de l'ancien site (§9.3) |
 | [save-windows.ps1](save-windows.ps1) | + `documents/`, `books/` |
 | Dépôt [decouverto/decouverto-reader](https://github.com/decouverto/decouverto-reader) | `index.html` de redirection, `404.html`, suppression des PDF et de pdf.js 3.6.19, puis archivage (§9.4) |
-| [models/](models/), [app.js](app.js), [routes/admin.js](routes/admin.js), [policies/auth.js](policies/auth.js) | *(plan B seulement)* remplacement de waterline par le pilote `mongodb` |
-| [bin/decouverto-website](bin/decouverto-website) | + stores `documents` / `books`, création des dossiers, meta `documents`, statistiques |
+| `libs/db.js` | nouveau : connexion MongoDB, création de la structure au premier démarrage seulement, opérations sur `users` (§7.1) |
+| [models/](models/) | supprimé (waterline) |
+| [routes/admin.js](routes/admin.js), [routes/users-api.js](routes/users-api.js), [routes/force-tasks-api.js](routes/force-tasks-api.js), [policies/auth.js](policies/auth.js) | appels à `libs/db.js` au lieu de `app.models.users` |
+| [bin/decouverto-website](bin/decouverto-website) | `db.connect()` au lieu de `waterline.initialize` ; + stores `documents` / `books`, création des dossiers, meta `documents`, statistiques |
+| [app.js](app.js) | sessions via `connect-mongo`, passport via `libs/db.js` ; + montages statiques `/fichiers/*`, + `/api/documents`, `/api/books` |
 | `routes/documents-api.js` | nouveau |
 | `routes/books-api.js` | nouveau |
 | [routes/index.js](routes/index.js) | + `/documents/`, `/documents/:id/`, `/documents/:id/telecharger`, jointure dans `/livres/`, sitemap |
