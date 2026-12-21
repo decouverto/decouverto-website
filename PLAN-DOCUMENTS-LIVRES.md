@@ -2,12 +2,13 @@
 
 > Statut : **planification, rien n'est codé**. Ce document sert de feuille de route pour une implémentation future.
 > Rédigé le 2026-12-21. Mis à jour le même jour : ajout des phases préalables 0a (mise à jour de Node.js) et 0b (passage de Gulp à esbuild).
+> Mis à jour le 2026-12-22 : base MongoDB de test `tmp/decouverto-mongo.gz` (§7.1) et reprise des données de l'ancien site `decouverto-reader` (§9).
 
 ---
 
 ## 0. Objectifs
 
-1. **Intégrer l'onglet « Documents » dans ce projet.** Il est aujourd'hui servi par un autre dépôt (`documents.decouverto.fr`). Il regroupera :
+1. **Intégrer l'onglet « Documents » dans ce projet.** Il est aujourd'hui servi par un autre dépôt, [decouverto/decouverto-reader](https://github.com/decouverto/decouverto-reader), publié sur GitHub Pages à l'adresse https://documents.decouverto.fr/. Les données de cet ancien site sont téléchargées et intégrées à ce site (§9). L'onglet regroupera :
    - les PDF de présentation ;
    - les livres archivés, qui ne sont plus vendus en magasin ;
    - tous les documents de vulgarisation créés par l'association Découverto.
@@ -55,6 +56,8 @@ Les liens vers l'ancien site, à remplacer, se trouvent à ces endroits :
   "size": 12873456,
   "pages": 148,
   "thumbnail": "7b2d...91.webp",
+  "listed": true,
+  "downloadable": true,
   "created_at": "2026-12-21"
 }
 ```
@@ -69,6 +72,8 @@ Les liens vers l'ancien site, à remplacer, se trouvent à ces endroits :
 | `size` | auto | `req.file.size`, affiché sous la forme « PDF · 12,3 Mo ». |
 | `pages` | non | Envoyé par l'admin, qui le calcule avec pdf.js lors de la génération de la vignette. |
 | `thumbnail` | non | Image de la 1ʳᵉ page (§8). Sans vignette, la page affiche une icône de document. |
+| `listed` | oui (défaut `true`) | Le document apparaît dans la liste `/documents/` et dans le sitemap. À `false`, il reste consultable par son lien direct. C'est le champ `public` de l'ancien site, pensé pour partager un document avec certaines personnes seulement (§9.1). |
+| `downloadable` | oui (défaut `true`) | Affiche le bouton « Télécharger » et autorise `/documents/<id>/telecharger`. Il vaut `true` aussi pour les 10 documents repris de l'ancien site, qui n'offrait pourtant aucun téléchargement (décision du 2026-12-22, §12). L'admin peut le désactiver document par document. Ce n'est pas une vraie protection : pour afficher le PDF, le navigateur le télécharge de toute façon. |
 | `created_at` | auto | Sert au tri (du plus récent au plus ancien). |
 
 ### 2.2 Objet `livre` (`books/index.json`)
@@ -117,6 +122,7 @@ Les liens vers l'ancien site, à remplacer, se trouvent à ces endroits :
 - Les dossiers sont **créés au démarrage** avec `fs.ensureDirSync` (fs-extra est déjà en dépendance), car multer ne crée pas le dossier quand `destination` est une fonction.
 - Ajouter `documents/*` et `books/*` au [.gitignore](.gitignore), comme `songs/*`.
 - **Persistance** : traiter ces dossiers comme `songs/` et `walks/` (sauvegardes, volumes Docker). Vérifier comment `songs/` est conservé en production, car [docker-compose.yml](docker-compose.yml) ne déclare aucun volume.
+- **Sauvegarde** : ajouter `documents/` et `books/` au script [save-windows.ps1](save-windows.ps1), qui copie aujourd'hui `walks/`, `songs/` et les fichiers JSON.
 
 ---
 
@@ -128,15 +134,15 @@ Les liens vers l'ancien site, à remplacer, se trouvent à ces endroits :
 |---|---|---|---|
 | GET | `/` | non | Liste |
 | GET | `/:id` | non | Détail |
-| POST | `/` | oui | Multipart `multer.fields([{name:'file'},{name:'thumbnail'}])` ; corps : `id`, `title`, `description`, `category`, `pages` |
-| PUT | `/:id` | oui | JSON : `title`, `description`, `category` |
-| PUT | `/:id/thumbnail` | oui | Remplace la vignette (multipart `thumbnail`) |
+| POST | `/` | oui | Multipart `multer.fields([{name:'file'},{name:'thumbnail'}])` ; corps : `id`, `title`, `description`, `category`, `pages`, `listed`, `downloadable` |
+| PUT | `/:id` | oui | JSON : `title`, `description`, `category`, `listed`, `downloadable` |
+| PUT | `/:id/thumbnail` | oui | Remplace la vignette (multipart `thumbnail`) et, s'il est fourni, le nombre de pages `pages` |
 | PUT | `/:id/file` | oui | *(phase 2, optionnel)* Remplace le PDF |
 | DELETE | `/:id` | oui | Supprime le PDF et la vignette, et délie les livres (§2.3) |
 
 Contrôles :
 - `fileFilter` : `application/pdf` et extension `.pdf`, plus vérification des premiers octets `%PDF-`. Images limitées à `image/webp|jpeg|png`.
-- `limits.fileSize` : fixer une limite (proposition : 200 Mo, voir §12).
+- `limits.fileSize` : fixer une limite. Proposition : 100 Mo, sachant que le plus gros PDF de l'ancien site fait 24,5 Mo (§9.2, §12).
 - L'unicité de l'`id` est vérifiée (réponse 409 en cas de doublon).
 
 ### 4.2 `routes/books-api.js` → `/api/books`
@@ -161,11 +167,11 @@ Contrôles :
   - `app.use('/fichiers/documents', express.static(...))` et `app.use('/fichiers/livres', express.static(...))`, à côté de `/songs` ;
   - `app.use('/api/documents', ...)` et `app.use('/api/books', ...)`, à côté de `/api/songs`.
 - **[routes/index.js](routes/index.js)** :
-  - `GET /documents/` : passe `documents`, `categories` et `metas`, puis compte la visite (`stats.add('documents')`) ;
-  - `GET /documents/:id/` : renvoie la page visionneuse, ou une 404 si l'id est inconnu, et compte la consultation (`<id>-doc`) ;
-  - `GET /documents/:id/telecharger` : `res.download(fichier, '<id>.pdf')` avec stats (`<id>-dl`). Le chemin est construit à partir du nom stocké, jamais d'une saisie de l'utilisateur ;
+  - `GET /documents/` : passe les documents dont `listed` est vrai, ainsi que `categories` et `metas`, puis compte la visite (`stats.add('documents')`) ;
+  - `GET /documents/:id/` : renvoie la page visionneuse, que le document soit listé ou non, ou une 404 si l'id est inconnu. Compte la consultation (`<id>-doc`) ;
+  - `GET /documents/:id/telecharger` : `res.download(fichier, '<id>.pdf')` avec stats (`<id>-dl`). Renvoie une 404 si `downloadable` est faux. Le chemin est construit à partir du nom stocké, jamais d'une saisie de l'utilisateur ;
   - `GET /livres/` : passe en plus `books`, joints à leur document (§2.3) ;
-  - `sitemap.xml` : ajouter `/documents/` et chaque `/documents/<id>/`. Au passage, `/chansons/` y manque aussi.
+  - `sitemap.xml` : ajouter `/documents/` et chaque `/documents/<id>/` dont `listed` est vrai. Au passage, `/chansons/` y manque aussi.
 
 ---
 
@@ -179,18 +185,18 @@ Contrôles :
 - Grille de cartes, en reprenant le style de `.chansons-cards`. On peut factoriser une classe commune `.cards-grid`.
 - Une **carte** contient : la vignette (ou l'icône de document), le titre, un badge de catégorie, la description, la mention « PDF · N pages · X Mo » et deux boutons :
   - **« Consulter en ligne »** : action **principale et par défaut** (toute la carte est cliquable), vers `/documents/<id>/` ;
-  - « Télécharger » : action secondaire, vers `/documents/<id>/telecharger`.
-- **Compatibilité avec les anciens liens** : si l'URL contient `#livre=<id>` (format de l'ancien site, conservé par le navigateur lors d'une redirection), le script de la page redirige vers `/documents/<id>/`.
+  - « Télécharger » : action secondaire, vers `/documents/<id>/telecharger`, affichée seulement si `downloadable` est vrai.
+- **Compatibilité avec les anciens liens** : si l'URL contient `#livre=<id>` ou `#doc=<id>` (les deux formats de l'ancien site, §9.4), le script de la page redirige vers `/documents/<id>/`.
 - JS : `public/javascripts/documents/index.js`, compilé par esbuild comme les autres scripts classiques du site (§7.2).
 
 ### 5.2 `/documents/:id/` : visionneuse pdf.js (`views/document.ejs`)
 
-- En-tête : titre, description, bouton « Télécharger » et lien « ← Tous les documents ».
+- En-tête : titre, description, bouton « Télécharger » (si `downloadable`) et lien « ← Tous les documents ».
 - **Barre d'outils** : page précédente / suivante, champ « page X / N », zoom − / +, « Ajuster à la largeur », plein écran (optionnel). La recherche dans le texte, via `PDFFindController`, est à prévoir en phase 2.
 - **Zone de lecture** : `PDFViewer`, `EventBus` et `PDFLinkService` de `pdf_viewer.mjs`. Le conteneur doit être en `position: absolute`, ce que `PDFViewer` exige.
 - Échelle par défaut : `page-width` (adaptée au mobile).
 - Options de `getDocument` : `isEvalSupported: false` (défense en profondeur, voir CVE-2024-4367), plus `cMapUrl`, `standardFontDataUrl`, `wasmUrl` et `iccUrl`, qui pointent vers `/vendor/pdfjs/<version>/...` (§7.5).
-- **Repli** : si le navigateur ne gère pas les modules ES (`<script nomodule>`), si pdf.js échoue, ou en `<noscript>`, afficher le message « Votre navigateur ne permet pas la lecture en ligne » avec le bouton de téléchargement.
+- **Repli** : si le navigateur ne gère pas les modules ES (`<script nomodule>`), si pdf.js échoue, ou en `<noscript>`, afficher le message « Votre navigateur ne permet pas la lecture en ligne », avec le bouton de téléchargement si le document est téléchargeable.
 - Balises meta propres au document : `og:title`, `og:description`, et `og:image` = vignette.
 - JS : `public/javascripts/document-viewer/index.mjs`. C'est un **module ES** qui importe pdf.js. esbuild le compile au format ESM en `build.mjs` (§7.5), et la page le charge avec `<script type="module">`.
 
@@ -224,9 +230,9 @@ Sur le modèle exact des écrans chansons ([public/javascripts/admin/](public/ja
 
 | Route admin | Contrôleur | Vue | Contenu |
 |---|---|---|---|
-| `/list-documents/` | `ListDocumentsCtrl` | `list-documents.html` | Tableau : id, titre, catégorie, livres liés, actions (supprimer, modifier, voir, télécharger) |
-| `/publish-document/` | `PublishDocumentCtrl` | `publish-document.html` | Fichier PDF (`ngf-pattern="'application/pdf'"`), titre (rempli depuis le nom du fichier), id (slug modifiable), catégorie, description, **vignette générée automatiquement avec aperçu**, nombre de pages, barre de progression |
-| `/edit-document/:id` | `EditDocumentCtrl` | `edit-document.html` | Titre, description, catégorie, régénérer la vignette, lien « Voir », *(phase 2)* remplacement du PDF |
+| `/list-documents/` | `ListDocumentsCtrl` | `list-documents.html` | Tableau : id, titre, catégorie, listé / téléchargeable, livres liés, actions (supprimer, modifier, voir, télécharger). Bouton « Générer les vignettes manquantes » (§8) |
+| `/publish-document/` | `PublishDocumentCtrl` | `publish-document.html` | Fichier PDF (`ngf-pattern="'application/pdf'"`), titre (rempli depuis le nom du fichier), id (slug modifiable), catégorie, description, cases « Visible dans la liste » et « Téléchargement autorisé », **vignette générée automatiquement avec aperçu**, nombre de pages, barre de progression |
+| `/edit-document/:id` | `EditDocumentCtrl` | `edit-document.html` | Titre, description, catégorie, les deux cases, régénérer la vignette, lien « Voir » (utile pour partager un document non listé), *(phase 2)* remplacement du PDF |
 | `/list-books/` | `ListBooksCtrl` | `list-books.html` | Tableau : visuel, titre, document lié, actions |
 | `/publish-book/` | `PublishBookCtrl` | `publish-book.html` | Titre, id, description, document lié (`<select>` alimenté par `/api/documents`, avec l'option « Aucun »), **page de garde** (§8) |
 | `/edit-book/:id` | `EditBookCtrl` | `edit-book.html` | Mêmes champs, et changement ou retrait de la page de garde |
@@ -275,6 +281,23 @@ Sur le modèle exact des écrans chansons ([public/javascripts/admin/](public/ja
 **Hors périmètre** (à traiter plus tard, dans une mise à jour de sécurité) : `ejs` 2, `multer` 1, `helmet` 3, `passport` 0.4 et le serveur `mongo:4.4`, qui n'est plus maintenu.
 
 **À noter** : si Gulp 4.0.1 ne fonctionne plus sous Node 26, enchaîner directement avec la phase 0b, qui le supprime.
+
+#### Base MongoDB de test : `tmp/decouverto-mongo.gz`
+
+- **Contenu** : un dump de la base MongoDB `decouverto`, au format archive de `mongodump` compressé en gzip (`--archive --gzip`). Il est petit (environ 1 Ko), car MongoDB ne sert qu'aux comptes de l'admin (`users`), et éventuellement aux sessions. Les randonnées, chansons, documents et livres sont stockés dans des fichiers JSON, pas dans MongoDB.
+- **Usage** : base de test pour toutes les phases, en particulier :
+  - la recette de la phase 0a ;
+  - le plan B : les comptes du dump doivent pouvoir se connecter avec leur mot de passe actuel.
+- **Restauration en dev**, sur la base de dev uniquement (`--drop` remplace les collections existantes). Ces commandes fonctionnent aussi bien sous PowerShell que sous bash :
+  ```sh
+  docker compose -f docker-compose-dev.yml cp tmp/decouverto-mongo.gz mongo:/tmp/decouverto-mongo.gz
+  docker compose -f docker-compose-dev.yml exec mongo mongorestore --gzip --archive=/tmp/decouverto-mongo.gz --drop
+  ```
+  Sans Docker, avec les MongoDB Database Tools installés : `mongorestore --gzip --archive=tmp/decouverto-mongo.gz --drop`.
+- **Données sensibles** : le dump contient les e-mails et les mots de passe hachés des administrateurs.
+  - Il est bien ignoré par git (ligne `tmp/decouverto-mongo.gz` du [.gitignore](.gitignore)). Il faut remplacer cette ligne par `tmp/`, qui couvrira aussi la copie de l'ancien dépôt (§9.3).
+  - En revanche, **[.dockerignore](.dockerignore) n'exclut pas `tmp/`** : le `COPY . .` du Dockerfile copierait le dump dans l'image `cedced19/decouverto-website`. Il faut ajouter `tmp` à `.dockerignore`, ainsi que `.env`, qui n'y figure pas non plus.
+  - Ne jamais le restaurer sur la base de production.
 
 ### 7.2 Build avec esbuild + Lightning CSS (phase 0b)
 
@@ -389,17 +412,78 @@ Fonctionnement :
 2. Le module `pdf-cover` (§7.5), appelé par le service `pdfFirstPage`, rend la page 1 dans un `<canvas>` avec une largeur fixe (environ 600 px), puis appelle `canvas.toBlob('image/webp', 0.85)`. Il faut vérifier `blob.type` et repasser en `image/jpeg` si le navigateur ne sait pas encoder le WebP (Safari).
 3. L'aperçu s'affiche dans le formulaire, puis l'image est envoyée avec `ng-file-upload` (champ `cover` ou `thumbnail`).
 4. Le même mécanisme produit **automatiquement la vignette** à la publication d'un document (§6), ainsi que le nombre de pages.
+5. **Rattrapage** : le bouton « Générer les vignettes manquantes » de la liste des documents traite un par un les documents sans vignette, par exemple ceux importés de l'ancien site (§9.3). Pour chacun, il génère la vignette et le nombre de pages, puis les envoie avec `PUT /api/documents/:id/thumbnail`.
 
 ---
 
-## 9. Migration depuis `documents.decouverto.fr`
+## 9. Reprise de l'ancien site `decouverto-reader` (documents.decouverto.fr)
 
-1. **Inventaire** de l'ancien dépôt : liste des PDF, titres, descriptions, catégories et **slugs existants** (par exemple `balade-histoire-dabo`). On les réutilise comme `id` pour garder les liens.
-2. **Import** : à la main via l'admin si les documents sont peu nombreux, sinon avec un script ponctuel (par exemple `tasks/import-documents.js`) qui lit un manifeste et remplit `documents/`. Voir §12.
-3. **Création des livres** (Dabo, Saverne, vallée des éclusiers, etc.) à partir du HTML actuel de `metas.books`, puis liaison aux documents archivés.
-4. **Mise à jour des contenus** : `metas.books`, `header_second_line_btn_link` et la navigation (§5.4).
-5. **Redirection 301** de `documents.decouverto.fr/*` vers `https://decouverto.fr/documents/`, configurée sur le serveur qui héberge l'ancien site (il n'apparaît pas dans le Caddyfile de ce dépôt). Le fragment `#livre=<id>` est conservé par le navigateur, puis traité par la page (§5.1).
-6. **Décommissionnement** de l'ancien dépôt et du sous-domaine, une fois les liens vérifiés.
+### 9.1 L'existant
+
+- **Dépôt** : [decouverto/decouverto-reader](https://github.com/decouverto/decouverto-reader), branche `main`, dernier push en février 2024.
+- **Hébergement** : **GitHub Pages**, sous `documents.decouverto.fr` (fichier `CNAME`). Il ne passe donc pas par le Caddyfile de ce dépôt.
+- **Objectif** affiché dans son README : un lecteur **sans droit de téléchargement**, avec des liens à transmettre aux personnes à qui l'on veut montrer un document.
+- **Fonctionnement** :
+  - `documents.json` décrit chaque document sous la forme `"<clé>": { "public": true, "url": "/documents/<fichier>.pdf", "name": "<Type>: <Titre>" }` ;
+  - `index.html` affiche la liste des documents dont `public` vaut `true`, et un lecteur sur `<canvas>` avec pdf.js **3.6.19**, une version touchée par la CVE-2024-4367 ;
+  - les liens ont la forme `#livre=<clé>` ou `#doc=<clé>`.
+- **Données** : 10 PDF, environ 125 Mo au total, le plus gros faisant 24,5 Mo. Il n'y a ni description, ni vignette, ni date.
+
+### 9.2 Inventaire et correspondance
+
+| Clé (= `id` conservé) | Titre (sans préfixe) | Catégorie proposée | Fichier d'origine | Taille |
+|---|---|---|---|---|
+| `balade-histoire-dabo` | Balades dans l'histoire de Dabo | `livre-archive` | `balades_histoire_dabo.pdf` | 13,7 Mo |
+| `conference-culture-alamane` | Culture Alamane | `presentation` | `conference_culture_alamane.pdf` | 16,1 Mo |
+| `conference-la-foret` | La Forêt | `presentation` | `conference_la_foret.pdf` | 17,0 Mo |
+| `conference-noel-2023` | Noël (2023) | `presentation` | `conference_noel_2023.pdf` | 24,5 Mo |
+| `conference-eau` | L'Eau | `presentation` | `conference_eau.pdf` | 8,2 Mo |
+| `conference-transport-et-energies` | Transport et Energies | `presentation` | `conference_transport_et_energies.pdf` | 11,3 Mo |
+| `conference-le-loup` | Le Loup | `presentation` | `conference_le_loup.pdf` | 11,3 Mo |
+| `conference-le-corbeau` | Le Corbeau | `presentation` | `conference_le_corbeau.pdf` | 10,2 Mo |
+| `conference-livre-lieux-religieux` | Livre Lieux Religieux | `presentation` | `conference_livre_lieux_religieux.pdf` | 8,8 Mo |
+| `conference-les-oiseaux` | Les Oiseaux | `presentation` | `conference_oiseaux.pdf` | 3,4 Mo |
+
+Règles de conversion :
+- `id` = la clé d'origine, pour que les anciens liens restent valides.
+- `title` = `name` sans son préfixe (`Livre:`, `Conférence:`). Les titres pourront être retouchés dans l'admin (accents, majuscules : « Transport et énergies »…).
+- `category` dépend du préfixe : `Livre` donne `livre-archive`, `Conférence` donne `presentation` (à confirmer, §12).
+- `listed` = la valeur `public` d'origine (toutes valent `true` aujourd'hui).
+- `downloadable` = `true` : le téléchargement est autorisé pour les 10 documents repris, contrairement à l'ancien site (décision du 2026-12-22, §12).
+- `description` est vide ; `pages` et `thumbnail` valent `null`. Ils sont complétés ensuite dans l'admin (§8, point 5).
+- `created_at` = date de l'import.
+
+### 9.3 Import : `scripts/import-reader.mjs`
+
+Le script est ponctuel mais rejouable. Il se lance **serveur arrêté** : `json-store-list` garde la liste en mémoire, donc un serveur en marche écraserait les ajouts à sa prochaine écriture.
+
+1. **Téléchargement** : `git clone --depth 1 https://github.com/decouverto/decouverto-reader.git tmp/decouverto-reader`. Le dépôt pèse environ 130 Mo, ancien pdf.js compris, mais seuls `documents.json` et `documents/*.pdf` servent.
+2. **Pour chaque entrée** de `documents.json` :
+   - ignorer l'entrée si un document avec cet `id` existe déjà, ce qui rend le script rejouable ;
+   - vérifier que le PDF existe et commence par `%PDF-` ;
+   - le copier sous un nom aléatoire dans `documents/`, comme le fait l'API (§4.1) ;
+   - créer l'entrée dans `documents/index.json` selon les règles du §9.2, avec `size` lue sur le disque.
+3. **Option `--dry-run`** : affiche ce qui serait fait, sans rien écrire.
+4. **Vignettes et nombre de pages** : dans l'admin, avec le bouton « Générer les vignettes manquantes » (§8, point 5).
+5. **Livres** : créer dans l'admin le livre « Balades dans l'histoire de Dabo », lié au document `balade-histoire-dabo`, puis les autres livres décrits dans `metas.books` (Saverne, vallée des éclusiers…), sans document. Le document `conference-livre-lieux-religieux` pourra être lié à un livre s'il en existe un sur ce sujet.
+
+En production, deux possibilités :
+- lancer le script sur le serveur après le déploiement, d'abord avec `--dry-run`. Le clone depuis GitHub y est rapide ;
+- ou bien l'exécuter en local, puis copier `documents/` sur le serveur avec scp, dans le sens inverse de [save-windows.ps1](save-windows.ps1).
+
+### 9.4 Redirection et fermeture de l'ancien site
+
+GitHub Pages ne permet pas de redirection 301 côté serveur. La redirection se fait donc **dans le dépôt `decouverto-reader`** :
+1. **`index.html` devient une page de redirection** :
+   - avec `#livre=<id>` ou `#doc=<id>`, elle envoie vers `https://decouverto.fr/documents/<id>/` ;
+   - sinon, elle envoie vers `https://decouverto.fr/documents/` ;
+   - elle utilise `location.replace` en JS, avec une balise `<meta http-equiv="refresh">` et un lien visible en secours.
+2. **Une page `404.html`**, que GitHub Pages sert pour toute adresse inconnue, renvoie les anciens liens directs vers un PDF (`/documents/<fichier>.pdf`) vers la page du document correspondant, grâce à une petite table fichier → `id`.
+3. **Suppression des PDF et de l'ancien pdf.js** (3.6.19, vulnérable) du dépôt.
+4. **Archivage du dépôt** sur GitHub, en lecture seule. Vérifier que GitHub Pages sert toujours la redirection une fois le dépôt archivé.
+5. *(Plus tard, optionnel)* Faire pointer le DNS de `documents.decouverto.fr` vers le serveur principal, ajouter un bloc `redir` dans le Caddyfile, puis désactiver GitHub Pages.
+
+Dans ce dépôt-ci, il faut aussi remplacer les liens vers l'ancien site (§5.4) : la navigation, `index.ejs`, `header_second_line_btn_link` et le lien `#livre=balade-histoire-dabo` de `metas.books`.
 
 ---
 
@@ -411,17 +495,21 @@ Fonctionnement :
 - Les chemins de fichiers sont toujours dérivés des noms stockés (`path.basename`), jamais des paramètres d'URL.
 - Accessibilité : `aria-label` sur les boutons de la visionneuse, `alt` sur les visuels (titre du livre ou du document), et navigation au clavier dans la barre d'outils.
 - Le passage à Node 26 LTS (phase 0a) remet le serveur sur une version qui reçoit des correctifs de sécurité.
+- La base de test (`tmp/decouverto-mongo.gz`) contient des données personnelles. Elle reste hors de git et hors de l'image Docker (§7.1).
+- L'ancien site embarque pdf.js 3.6.19, qui est vulnérable : il faut le retirer lors de sa fermeture (§9.4).
 
 ---
 
 ## 11. Plan de livraison par phases
 
 ### Phase 0a : mise à jour de Node.js (§7.1)
+- [ ] Protéger le dump : ajouter `tmp` et `.env` à `.dockerignore`, et remplacer la ligne `tmp/decouverto-mongo.gz` du `.gitignore` par `tmp/`.
+- [ ] Restaurer la base de test `tmp/decouverto-mongo.gz` dans le MongoDB de dev, **avant** la montée de version, pour disposer d'un point de comparaison.
 - [ ] Ajouter `.nvmrc` (`26`) et le champ `engines` ; installer Node 26 en local.
 - [ ] Passer le Dockerfile en `node:26` et reconstruire l'image ; ajouter le volume anonyme `node_modules` dans `docker-compose-dev.yml`.
 - [ ] Ne garder qu'un fichier de verrouillage, `package-lock.json`, régénéré ; supprimer `npm-shrinkwrap.json`.
 - [ ] Recette serveur :
-  - [ ] connexion à l'admin, et session conservée après un redémarrage ;
+  - [ ] connexion à l'admin avec un compte de la base de test, et session conservée après un redémarrage ;
   - [ ] gestion des utilisateurs ;
   - [ ] publication du ZIP d'une randonnée et envoi d'une chanson ;
   - [ ] mail de statistiques.
@@ -447,7 +535,7 @@ Fonctionnement :
 
 ### Phase 2 : back-end Documents
 - [ ] Créer les dossiers `documents/` (et les ignorer dans git), le store `app.documents` et le montage statique `/fichiers/documents`.
-- [ ] Écrire `routes/documents-api.js` (CRUD, filtres, limite de taille, unicité de l'id).
+- [ ] Écrire `routes/documents-api.js` (CRUD, filtres, limite de taille, unicité de l'id, champs `listed` et `downloadable`).
 - [ ] Ajouter les routes `/documents/`, `/documents/:id/` et `/documents/:id/telecharger`.
 
 ### Phase 3 : admin Documents
@@ -472,23 +560,32 @@ Fonctionnement :
 ### Phase 7 : intégration au site
 - [ ] Navigation, liens de `index.ejs`, pied de page, sitemap, statistiques.
 
-### Phase 8 : migration et mise en production
-- [ ] Import des documents existants et création des livres liés.
-- [ ] Réécriture de `metas.books` et mise à jour de `header_second_line_btn_link`.
-- [ ] Persistance de `documents/` et `books/` en production, puis redirection 301 de l'ancien sous-domaine.
+### Phase 8 : reprise de l'ancien site et mise en production (§9)
+- [ ] Écrire `scripts/import-reader.mjs` et le tester en local sur un clone de `decouverto-reader` : d'abord `--dry-run`, puis l'import réel, puis une relance qui ne doit rien changer.
+- [ ] Générer les vignettes manquantes dans l'admin, et compléter les descriptions et les titres.
+- [ ] Créer les livres et les lier (Dabo → `balade-histoire-dabo`).
+- [ ] Réécrire `metas.books` et mettre à jour `header_second_line_btn_link`.
+- [ ] En production : persistance de `documents/` et `books/`, ajout de ces dossiers à `save-windows.ps1`, puis import (§9.3).
+- [ ] Dans `decouverto-reader` : page de redirection, `404.html`, suppression des PDF et de l'ancien pdf.js, puis archivage (§9.4).
+- **Critère de fin** : chaque ancien lien (`#livre=`, `#doc=`, lien direct vers un PDF) mène à la bonne page du nouveau site.
 
 ---
 
-## 12. Questions ouvertes
+## 12. Décisions et questions ouvertes
+
+### Décisions prises
+
+- **2026-12-22 — Téléchargement des documents repris : autorisé.** Les 10 documents de l'ancien site sont importés avec `downloadable: true`, alors que l'ancien site était conçu pour empêcher le téléchargement (§9.1). Les nouveaux documents ont aussi `true` par défaut, comme le prévoit la demande initiale. L'admin peut désactiver le téléchargement document par document.
+
+### Questions ouvertes
 
 1. **Navigateurs anciens.** pdf.js 6 n'existe qu'en modules ES, et les bundles esbuild ciblent ES2017. Le repli « téléchargement » suffit-il ? Le commit « Go back to ES5 » visait-il des navigateurs anciens, ou seulement la compatibilité avec uglify ? (Recommandation : ES2017 suffit.)
 2. **Déploiement en production** : Docker ([docker-compose.yml](docker-compose.yml)) ou service systemd ([decouverto-website.service](decouverto-website.service)) ? La réponse indique où mettre Node à jour.
-3. **Volume de la migration** : combien de documents y a-t-il, et où se trouve l'ancien dépôt ? Selon la réponse, on importe à la main ou par script.
-4. **Taille maximale des PDF** : les livres numérisés peuvent dépasser 100 Mo. Quelle limite fixer pour multer, et faut-il revoir le délai d'expiration (`timeouts 2m`) de Caddy pour l'envoi ?
-5. **Ordre des livres** : l'ordre d'insertion suffit-il, ou faut-il un champ `order` modifiable dans l'admin ?
-6. **Statut des livres** : faut-il afficher un badge « Épuisé / archivé » ou « En vente », et un lien vers `boutique.decouverto.fr` pour les livres encore vendus ?
-7. **Format des descriptions** : texte brut comme les chansons (recommandé), ou HTML via TinyMCE comme les `metas` ?
-8. **Catégories de documents** : la liste `presentation` / `livre-archive` / `vulgarisation` est-elle complète ?
+3. **Taille maximale des PDF** : le plus gros PDF actuel fait 24,5 Mo. Une limite de 100 Mo pour multer convient-elle ? Faut-il revoir le délai d'expiration (`timeouts 2m`) de Caddy pour l'envoi ?
+4. **Ordre des livres** : l'ordre d'insertion suffit-il, ou faut-il un champ `order` modifiable dans l'admin ?
+5. **Statut des livres** : faut-il afficher un badge « Épuisé / archivé » ou « En vente », et un lien vers `boutique.decouverto.fr` pour les livres encore vendus ?
+6. **Format des descriptions** : texte brut comme les chansons (recommandé), ou HTML via TinyMCE comme les `metas` ?
+7. **Catégories de documents** : la liste `presentation` / `livre-archive` / `vulgarisation` est-elle complète ? Les 9 conférences de l'ancien site sont classées en `presentation` : faut-il plutôt une catégorie `conference` dédiée ?
 
 ---
 
@@ -506,7 +603,12 @@ Fonctionnement :
 | [package-lock.json](package-lock.json) | régénéré (npm de Node 26) |
 | [gulpfile.js](gulpfile.js) | supprimé |
 | `scripts/build.mjs` | nouveau (esbuild, Lightning CSS, HTML, copie de pdf.js, entrées ESM, mode watch) |
-| [.gitignore](.gitignore) | + `documents/*`, `books/*`, `public/vendor/`, tous les `build.js` et `build.mjs` (retirer `chansons/build.js` de git) |
+| [.gitignore](.gitignore) | + `documents/*`, `books/*`, `public/vendor/`, tous les `build.js` et `build.mjs` (retirer `chansons/build.js` de git) ; `tmp/` à la place de `tmp/decouverto-mongo.gz` |
+| [.dockerignore](.dockerignore) | + `tmp`, `.env` |
+| `tmp/decouverto-mongo.gz` | dump MongoDB de test (§7.1), jamais versionné ni copié dans l'image |
+| `scripts/import-reader.mjs` | nouveau : import ponctuel des documents de l'ancien site (§9.3) |
+| [save-windows.ps1](save-windows.ps1) | + `documents/`, `books/` |
+| Dépôt [decouverto/decouverto-reader](https://github.com/decouverto/decouverto-reader) | `index.html` de redirection, `404.html`, suppression des PDF et de pdf.js 3.6.19, puis archivage (§9.4) |
 | [models/](models/), [app.js](app.js), [routes/admin.js](routes/admin.js), [policies/auth.js](policies/auth.js) | *(plan B seulement)* remplacement de waterline par le pilote `mongodb` |
 | [bin/decouverto-website](bin/decouverto-website) | + stores `documents` / `books`, création des dossiers, meta `documents`, statistiques |
 | `routes/documents-api.js` | nouveau |
