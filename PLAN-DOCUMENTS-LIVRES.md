@@ -1,7 +1,7 @@
 # Plan d'implémentation : onglet « Documents » et refonte de la page « Livres »
 
 > Statut : **planification, rien n'est codé**. Ce document sert de feuille de route pour une implémentation future.
-> Rédigé le 2026-12-21.
+> Rédigé le 2026-12-21. Mis à jour le même jour : ajout des phases préalables 0a (mise à jour de Node.js) et 0b (passage de Gulp à esbuild).
 
 ---
 
@@ -13,8 +13,11 @@
    - tous les documents de vulgarisation créés par l'association Découverto.
 2. **Créer un objet `document`** : un PDF téléchargeable avec une courte description, consultable en ligne dans une page dédiée. La consultation en ligne est l'action par défaut ; elle utilise **pdf.js**.
 3. **Refondre la page `/livres/`** : elle liste des objets `livre` (page de garde ou logo de livre, titre, courte description), chacun pouvant renvoyer vers un `document`. Les points de vente restent sur la page.
-4. **pdf.js est installé en local** (aucun CDN) et passe par **sa propre tâche Gulp**.
+4. **pdf.js est installé en local** (aucun CDN) et a **sa propre étape de build** (§7.4 et §7.5).
 5. **Reprendre la structure de l'objet `chanson`** (API, stockage JSON, admin AngularJS, vue EJS) pour les objets `document` et `livre`.
+6. **Moderniser le socle avant de commencer** :
+   - passer de Node.js 12 à **Node.js 26 LTS** (phase 0a) ;
+   - remplacer Gulp et browserify par **esbuild + Lightning CSS** (phase 0b).
 
 ---
 
@@ -27,7 +30,7 @@
 | Exposition statique | `app.use('/songs', express.static(...))` ([app.js](app.js)) | voir §3 |
 | API REST | [routes/songs-api.js](routes/songs-api.js) monté sur `/api/songs` | `routes/documents-api.js`, `routes/books-api.js` |
 | Page publique | `GET /chansons/` dans [routes/index.js](routes/index.js) → [views/chansons.ejs](views/chansons.ejs) | `/documents/`, `/documents/:id/`, `/livres/` |
-| JS public | `public/javascripts/chansons/index.js` → tâche Gulp `js-chansons` (browserify) | `js-documents` (browserify) ; la visionneuse est un module ES traité par une pipeline dédiée `js-modules` (§7.3) |
+| JS public | `public/javascripts/chansons/index.js` → `build.js` (aujourd'hui browserify via Gulp, esbuild après la phase 0b) | entrée classique `documents` ; entrées ESM `document-viewer` et `pdf-cover` (§7.5) |
 | Admin | contrôleurs `list-songs` / `publish-song` / `edit-song` et vues associées | mêmes trois écrans pour chaque objet |
 | Liste de référence | [public/music_cover/music-cover.json](public/music_cover/music-cover.json) | `public/data/document-categories.json` |
 
@@ -178,18 +181,18 @@ Contrôles :
   - **« Consulter en ligne »** : action **principale et par défaut** (toute la carte est cliquable), vers `/documents/<id>/` ;
   - « Télécharger » : action secondaire, vers `/documents/<id>/telecharger`.
 - **Compatibilité avec les anciens liens** : si l'URL contient `#livre=<id>` (format de l'ancien site, conservé par le navigateur lors d'une redirection), le script de la page redirige vers `/documents/<id>/`.
-- JS (ES5, browserify) : `public/javascripts/documents/index.js`.
+- JS : `public/javascripts/documents/index.js`, compilé par esbuild comme les autres scripts classiques du site (§7.2).
 
 ### 5.2 `/documents/:id/` : visionneuse pdf.js (`views/document.ejs`)
 
 - En-tête : titre, description, bouton « Télécharger » et lien « ← Tous les documents ».
 - **Barre d'outils** : page précédente / suivante, champ « page X / N », zoom − / +, « Ajuster à la largeur », plein écran (optionnel). La recherche dans le texte, via `PDFFindController`, est à prévoir en phase 2.
-- **Zone de lecture** : `pdfjsViewer.PDFViewer`, `EventBus` et `PDFLinkService`. Le conteneur doit être en `position: absolute`, ce que `PDFViewer` exige.
+- **Zone de lecture** : `PDFViewer`, `EventBus` et `PDFLinkService` de `pdf_viewer.mjs`. Le conteneur doit être en `position: absolute`, ce que `PDFViewer` exige.
 - Échelle par défaut : `page-width` (adaptée au mobile).
-- Options de `getDocument` : `isEvalSupported: false` (défense en profondeur, voir CVE-2024-4367), plus `cMapUrl`, `standardFontDataUrl` et `wasmUrl` (selon la version), qui pointent vers `/vendor/pdfjs/...`.
+- Options de `getDocument` : `isEvalSupported: false` (défense en profondeur, voir CVE-2024-4367), plus `cMapUrl`, `standardFontDataUrl`, `wasmUrl` et `iccUrl`, qui pointent vers `/vendor/pdfjs/<version>/...` (§7.5).
 - **Repli** : si le navigateur ne gère pas les modules ES (`<script nomodule>`), si pdf.js échoue, ou en `<noscript>`, afficher le message « Votre navigateur ne permet pas la lecture en ligne » avec le bouton de téléchargement.
 - Balises meta propres au document : `og:title`, `og:description`, et `og:image` = vignette.
-- JS : `public/javascripts/document-viewer/index.mjs`. C'est un **module ES** qui importe directement pdf.js et ses composants. Il passe par la pipeline dédiée, sans browserify (§7.3), qui produit `build.mjs`. La page le charge avec `<script type="module">`.
+- JS : `public/javascripts/document-viewer/index.mjs`. C'est un **module ES** qui importe pdf.js. esbuild le compile au format ESM en `build.mjs` (§7.5), et la page le charge avec `<script type="module">`.
 
 ### 5.3 `/livres/` : refonte (`views/books.ejs`)
 
@@ -230,27 +233,101 @@ Sur le modèle exact des écrans chansons ([public/javascripts/admin/](public/ja
 
 - [public/views/home.html](public/views/home.html) : quatre boutons à ajouter (Liste des documents, Publier un document, Liste des livres, Ajouter un livre).
 - [public/javascripts/admin/controllers/metas.js](public/javascripts/admin/controllers/metas.js) : ajouter la meta `documents` (type `html`, intro de la page Documents).
-- **Rendu de la 1ʳᵉ page** : un petit module ES, `public/javascripts/pdf-cover/index.mjs`, passe par la même pipeline que la visionneuse (§7.3). Il expose **une seule fonction**, `window.decouvertoPdf.firstPage(source)`, qui prend un `File` ou une URL et renvoie une promesse `{ blob, pages }`. [views/admin.ejs](views/admin.ejs) le charge avec `<script type="module">`.
-- **Service Angular partagé** `pdfFirstPage` (`public/javascripts/admin/services/pdf-first-page.js`) : il enveloppe cette fonction dans `$q` et affiche une erreur si le module n'est pas chargé. Il est utilisé par les écrans document et livre. L'admin restant en ES5 avec browserify, cette fonction est son **seul point de contact** avec pdf.js. La bibliothèque elle-même n'est jamais exposée globalement.
+- **Rendu de la 1ʳᵉ page** : un petit module ES, `public/javascripts/pdf-cover/index.mjs`, est compilé comme la visionneuse (§7.5). Il expose **une seule fonction**, `window.decouvertoPdf.firstPage(source)`, qui prend un `File` ou une URL et renvoie une promesse `{ blob, pages }`. [views/admin.ejs](views/admin.ejs) le charge avec `<script type="module">`.
+- **Service Angular partagé** `pdfFirstPage` (`public/javascripts/admin/services/pdf-first-page.js`) : il enveloppe cette fonction dans `$q` et affiche une erreur si le module n'est pas chargé. Il est utilisé par les écrans document et livre. L'admin reste un bundle classique (CommonJS, format IIFE), donc cette fonction est son **seul point de contact** avec pdf.js. La bibliothèque elle-même n'est jamais exposée globalement.
 
 ---
 
-## 7. pdf.js : intégration locale et pipeline Gulp
+## 7. Socle technique : Node.js, build esbuild et pdf.js
 
-### 7.1 Dépendance
+### 7.1 Node.js 12 → 26 LTS (phase 0a)
 
-- `pdfjs-dist` à **version exacte** (pas de `^`) dans `devDependencies`, car il ne sert qu'au moment du build (copie).
-- **Version recommandée : la dernière version stable 5.x.** Elle est maintenue et reçoit les correctifs de sécurité.
-  - Elle est distribuée **uniquement en modules ES** (`.mjs`), comme depuis la v4. Conséquences : browserify 13 ne peut pas l'empaqueter, uglify ne doit pas la traiter (elle est déjà minifiée), et les navigateurs anciens ne la gèrent pas. Ces derniers reçoivent le repli de téléchargement (§5.2). Pour la même raison, le code qui utilise pdf.js a **sa propre pipeline, sans browserify** (§7.3).
-  - L'alternative `3.11.174` (dernière version UMD, avec build `legacy/`) n'est **pas recommandée** : elle n'est plus maintenue et reste exposée à la CVE-2024-4367 si `isEvalSupported` n'est pas désactivé.
-- `gulp-terser` en `devDependencies`, pour minifier nos propres modules ES : `gulp-uglify` ne gère pas la syntaxe `import` / `export`.
-- Le Dockerfile utilise `node:12`. La tâche Gulp ne fait que copier des fichiers, donc l'ancienneté de Node n'est pas bloquante. En revanche, `npm install` affichera un avertissement sur le champ `engines` de pdfjs-dist, et la dépendance optionnelle de rendu canvas pour Node pourra échouer sans conséquence. À vérifier lors de l'installation.
+**Situation actuelle**
+- [dockerfile](dockerfile) part de `FROM node:12`. Node 12 ne reçoit plus de correctifs de sécurité depuis avril 2022.
+- [decouverto-website.service](decouverto-website.service) lance `/usr/bin/node`, c'est-à-dire le Node installé sur l'hôte.
+- La machine de développement a déjà Node 24.18.
 
-### 7.2 Tâche Gulp dédiée `vendor-pdfjs`
+**Pourquoi c'est un prérequis** : esbuild 0.28 exige Node ≥ 18, et pdfjs-dist 6.5 déclare Node ≥ 22.13.
 
-La tâche procède en deux temps :
-1. elle vide `public/vendor/pdfjs/` avec rimraf, déjà en dépendance ;
-2. elle copie les fichiers nécessaires de `node_modules/pdfjs-dist/` vers **`public/vendor/pdfjs/<version>/`**, en conservant l'arborescence (`base: 'node_modules/pdfjs-dist'`).
+**Cible : Node 26 LTS** (« Lithium », 26.15.1 au 2026-12-21). C'est la LTS active, celle qui a la plus longue période de support. Node 24 (« Krypton ») fonctionnerait aussi, mais elle est plus avancée dans son cycle. On utilise **la même version majeure partout** : poste local, image Docker et hôte de production.
+
+**Actions**
+- Ajouter un fichier `.nvmrc` contenant `26`, et `"engines": { "node": ">=26" }` dans [package.json](package.json).
+- Dans [dockerfile](dockerfile), passer à `FROM node:26`. Une variante `-slim` est possible après vérification. Reconstruire ensuite l'image `cedced19/decouverto-website`, utilisée par les deux fichiers compose.
+- Dans [docker-compose-dev.yml](docker-compose-dev.yml), ajouter un volume anonyme `/usr/src/app/node_modules`. Sans lui, le montage `.:/usr/src/app` masquerait les modules du conteneur par ceux de l'hôte Windows. Or esbuild, Lightning CSS et `@napi-rs/canvas` ont des binaires propres à chaque système.
+- Hôte systemd : y mettre Node à jour si ce mode de déploiement est encore utilisé (§12).
+- **Fichiers de verrouillage** : `package-lock.json` (format v1) et `npm-shrinkwrap.json` (format v2) coexistent aujourd'hui, et npm ne lit que le second. Il faut n'en garder qu'un, `package-lock.json`, régénéré avec le npm fourni avec Node 26.
+
+**Risques côté serveur**
+
+| Dépendance | Risque | Comment vérifier |
+|---|---|---|
+| `waterline` 0.10 + `sails-mongo` 0.12, qui embarquent le pilote `mongodb` 2.2 (2017) | **Élevé** : sert au modèle `users`, donc à la connexion à l'admin | Connexion ; création, modification et suppression d'un utilisateur |
+| `connect-mongodb-session` 1.4, qui embarque le pilote `mongodb` ~2.2 | **Élevé** : sessions de l'admin | Connexion ; la session est conservée après un redémarrage |
+| `decompress-zip` 0.3 | Moyen | Publication et remplacement du ZIP d'une randonnée |
+| `multer` 1.x, `nodemailer` 4, `node-schedule` 1, `helmet` 3, `passport` 0.4 | Faible (avertissements de dépréciation possibles) | Envois de fichiers ; mail de statistiques (`/api/force-tasks`) ; tâche hebdomadaire |
+
+**Plan B si la partie MongoDB ne fonctionne plus**
+1. Mettre `connect-mongodb-session` à jour vers sa dernière version, qui utilise un pilote récent.
+2. Remplacer `waterline` + `sails-mongo` par le pilote officiel `mongodb`. Il n'y a qu'un modèle (`users` : e-mail et mot de passe haché), donc la réécriture reste petite. Elle touche [models/](models/) et les appels dans `app.js`, `routes/admin.js`, `policies/auth.js` et la tâche planifiée de `bin/decouverto-website`.
+3. Garder `password-hash-and-salt` pour que les mots de passe existants restent valides.
+
+**Hors périmètre** (à traiter plus tard, dans une mise à jour de sécurité) : `ejs` 2, `multer` 1, `helmet` 3, `passport` 0.4 et le serveur `mongo:4.4`, qui n'est plus maintenu.
+
+**À noter** : si Gulp 4.0.1 ne fonctionne plus sous Node 26, enchaîner directement avec la phase 0b, qui le supprime.
+
+### 7.2 Build avec esbuild + Lightning CSS (phase 0b)
+
+[gulpfile.js](gulpfile.js) est remplacé par **un seul script Node, `scripts/build.mjs`**. Il fonctionne aussi bien sous Windows que sous Linux, contrairement aux scripts npm qui utilisent `&`.
+
+| Aujourd'hui (Gulp) | Demain | Sortie (inchangée) |
+|---|---|---|
+| `js-index`, `js-admin`, `js-preview`, `js-gpx-download`, `js-walks`, `js-chansons`, `js-nav` (browserify + uglify) | esbuild, bundles au format `iife` | `public/javascripts/<nom>/build.js` |
+| `css-index`, `css-admin` (csso + autoprefixer) | Lightning CSS (minification et préfixes navigateur) | `public/stylesheets/*-styles.min.css` |
+| `license` (gulp-htmlmin) | html-minifier-terser (mêmes options) | `public/mentions-legales.html` |
+| `serve` (browser-sync + `gulp.watch`) | mode `--watch` : esbuild en veille + browser-sync (proxy vers le port 8000) | — |
+| *(nouveau)* | copie versionnée de pdf.js (§7.4) | `public/vendor/pdfjs/<version>/` |
+| *(nouveau)* | entrées ESM (§7.5) | `public/javascripts/<nom>/build.mjs` |
+
+Les chemins de sortie ne changent pas : **ni les vues EJS ni le Caddyfile ne sont à modifier**.
+
+**Modes du script**
+- `npm run build`, qui lance `node scripts/build.mjs` : fichiers minifiés, sans sourcemap.
+- `npm run serve`, qui lance `node scripts/build.mjs --watch` : pas de minification, sourcemaps en ligne (comme `debug: true` dans browserify), recompilation et rechargement automatiques. Le CSS est recompilé par le watcher de browser-sync, et la page se recharge quand `views/**/*.ejs` ou `public/views/*.html` changent.
+- `--only=<nom>` construit une seule cible. Il remplace les scripts `build-js-index` (`--only=index`) et `build-gpx-download` (`--only=gpx-download`), et sert pour `build-pdfjs` (`--only=pdfjs`).
+- Dans les scripts `code` et `code-client`, `gulp serve` devient `npm run serve`.
+
+**Réglages**
+- esbuild, pour les bundles classiques : `bundle: true`, `format: 'iife'`, `target: 'es2017'` (§12), `define: { 'process.env.NODE_ENV': '"production"', global: 'window' }`.
+- Lightning CSS : les navigateurs cibles viennent de `browserslist`. Le champ `"browserslist": ["last 2 versions", "not dead"]` de package.json reproduit le réglage actuel d'autoprefixer.
+
+**Pièges de la migration**
+1. **Modules Node dans le navigateur.** browserify injectait automatiquement `process`, `Buffer`, `global` et les modules de base (`events`, `util`…), ce qu'esbuild ne fait pas. Un module manquant fait échouer le build, ce qui se voit tout de suite. En revanche, `process` ou `global` ne cassent qu'au moment de l'exécution. Par exemple, `gps-to-gpx` (page de téléchargement GPX) dépend de `loose-envify`, signe qu'il lit `process.env.NODE_ENV` : c'est la raison du `define`. Il faut tester chaque page.
+2. **Pas de sortie ES5.** esbuild ne sait pas convertir le code en ES5. Le code source peut rester en ES5, mais le bundle produit contient du code ES2015+ (§12, commit « Go back to ES5 »).
+3. **TinyMCE.** L'admin l'importe avec `require('./tinymce/tinymce.min.js')` : vérifier que l'éditeur des descriptions fonctionne toujours.
+4. **Fichiers générés dans git.** `public/javascripts/chansons/build.js` est versionné, alors que les autres `build.js` ne le sont pas. Il faut le retirer de git (`git rm --cached`) et ignorer tous les fichiers générés.
+
+**Dépendances**
+- Retirer : `gulp`, `gulp-cli`, `gulp-autoprefixer`, `gulp-csso`, `gulp-rename`, `gulp-uglify`, `gulplog`, `through`, `vinyl-buffer`, `vinyl-source-stream` et `browserify`. Retirer aussi `gulp-htmlmin`, placé à tort dans `dependencies`.
+- Ajouter : `esbuild` (version exacte), `lightningcss`, `browserslist` et `html-minifier-terser`.
+- Conserver `browser-sync` (passer en 3.x) et `nodemon`.
+- Supprimer [gulpfile.js](gulpfile.js).
+
+### 7.3 pdf.js : dépendance
+
+- `pdfjs-dist` en **version exacte** (pas de `^`) dans `devDependencies`, car il ne sert qu'au moment du build.
+- **Version recommandée : la dernière version stable 6.x** (6.5.438 au 2026-12-21). Elle est maintenue et reçoit les correctifs de sécurité. Depuis la v4, elle est distribuée **uniquement en modules ES**. Les navigateurs qui ne gèrent pas les modules ES reçoivent le repli de téléchargement (§5.2).
+- Arborescence vérifiée sur la 6.5.438 : `build/`, `web/`, `cmaps/`, `standard_fonts/`, `wasm/`, `iccs/`, `legacy/`, `image_decoders/` et `types/`.
+  - `legacy/` contient une version pour navigateurs plus anciens, toujours en modules ES. C'est une option si la compatibilité pose problème.
+  - `types/` donne l'autocomplétion dans l'éditeur, puisque les sources importent le paquet par son nom (§7.5).
+- L'alternative `3.11.174` (dernière version UMD) n'est **pas recommandée** : elle n'est plus maintenue et reste exposée à la CVE-2024-4367 si `isEvalSupported` n'est pas désactivé.
+- La dépendance optionnelle `@napi-rs/canvas` sert au rendu côté Node, inutile ici. Elle s'installe sans gêner. **Ne pas utiliser `--omit=optional`**, qui retirerait aussi les binaires d'esbuild et de Lightning CSS.
+
+### 7.4 pdf.js : copie versionnée (`--only=pdfjs`)
+
+L'étape procède en deux temps :
+1. elle vide `public/vendor/pdfjs/` (`fs.rmSync`) ;
+2. elle copie les fichiers nécessaires de `node_modules/pdfjs-dist/` vers **`public/vendor/pdfjs/<version>/`** (`fs.cpSync`), en conservant l'arborescence.
 
 La version est lue dans `node_modules/pdfjs-dist/package.json`. La mettre dans le chemin évite qu'après une mise à jour, un navigateur garde en cache l'ancienne bibliothèque avec le nouveau worker. pdf.js refuse en effet une bibliothèque et un worker de versions différentes.
 
@@ -261,48 +338,39 @@ La version est lue dans `node_modules/pdfjs-dist/package.json`. La mettre dans l
 | `web/pdf_viewer.mjs`, `web/pdf_viewer.css`, `web/images/**` | Composants de visionneuse (`PDFViewer`, `EventBus`, `PDFLinkService`, `PDFFindController`) |
 | `cmaps/**` | Polices CJK et encodages (`cMapUrl`) |
 | `standard_fonts/**` | Polices standard non embarquées (`standardFontDataUrl`) |
-| `wasm/**`, `iccs/**` | Décodeurs et profils couleur, **si présents dans la version retenue** (`wasmUrl`, etc.) |
+| `wasm/**` | Décodeurs d'images (JBIG2, OpenJPEG…) (`wasmUrl`) |
+| `iccs/**` | Profils couleur (`iccUrl`) |
 | `LICENSE` | Licence Apache-2.0 à redistribuer |
 
-La liste exacte est à vérifier dans le paquet installé, car l'arborescence change d'une version majeure à l'autre.
+Deux fichiers ne sont pas copiés par défaut :
+- `build/pdf.sandbox.min.mjs` sert aux scripts intégrés dans les PDF, que l'on n'active pas ;
+- `build/pdf.renderer.min.mjs` est présent en 6.5 et son rôle reste à vérifier dans la documentation. On le copiera si la visionneuse en a besoin.
 
-À faire dans [gulpfile.js](gulpfile.js) :
-- ajouter la tâche `vendor-pdfjs`, ainsi que `gulp.task('vendor', gulp.parallel(['vendor-pdfjs']))` ;
-- ajouter `vendor` dans `default` ;
-- ajouter la tâche browserify `js-documents` (copie de `js-chansons`) pour la liste des documents, qui n'utilise pas pdf.js ;
-- ajouter la tâche **`js-modules`**, sans browserify (§7.3). Elle dépend de `vendor-pdfjs`, qui fournit la version ;
-- inclure ces tâches dans `js`, et créer leurs tâches `-watch` et leurs `gulp.watch` (sur `public/javascripts/**/index.mjs` pour `js-modules`) ;
-- dans [package.json](package.json), ajouter le script `"build-pdfjs": "gulp vendor-pdfjs"`.
+Dans [.gitignore](.gitignore), ignorer `public/vendor/` ainsi que tous les `build.js` et `build.mjs`.
 
-Dans [.gitignore](.gitignore) : ignorer `public/vendor/` (fichiers générés) ainsi que les nouveaux `build.js` et `build.mjs`. À noter : `public/javascripts/chansons/build.js` est versionné alors que les autres `build.js` ne le sont pas. Il faut choisir une règle et l'appliquer partout.
-
-### 7.3 Pipeline ESM dédiée `js-modules` (sans browserify)
-
-Le code qui utilise pdf.js est écrit directement en **modules ES**. Il n'y a donc aucun pont entre un module et du code ES5 : ni variable globale `pdfjsLib`, ni événement « prêt », ni ordre de chargement à gérer. Ce code n'est pas empaqueté : le navigateur résout lui-même les `import` vers `/vendor/pdfjs/<version>/`.
+### 7.5 Entrées ESM : visionneuse et page de garde
 
 | Source | Sortie | Chargée par |
 |---|---|---|
 | `public/javascripts/document-viewer/index.mjs` | `public/javascripts/document-viewer/build.mjs` | `views/document.ejs` |
 | `public/javascripts/pdf-cover/index.mjs` | `public/javascripts/pdf-cover/build.mjs` | `views/admin.ejs` |
 
-Pour chaque entrée, la tâche :
-1. lit `index.mjs` ;
-2. remplace le jeton `__PDFJS__` par `/vendor/pdfjs/<version>`, avec `gulp-replace` ou un petit flux `through` (déjà présent) ;
-3. minifie avec `gulp-terser` (`module: true`) lors du build, mais pas en mode `serve`, comme le fait le motif `isDist` actuel ;
-4. renomme le résultat en `build.mjs` et l'écrit à côté de la source.
+**Compilation** : esbuild avec `format: 'esm'` et `bundle: true`, plus un petit plugin `pdfjs-vendor`.
+- **Le plugin réécrit les imports de pdf.js.** Tout import `pdfjs-dist/...` devient un import **externe** vers `/vendor/pdfjs/<version>/...`. Le code source importe donc le paquet par son nom, ce qui donne les types dans l'éditeur. Le navigateur, lui, charge la copie versionnée, que son cache garde indépendamment de notre code.
+- **Un `define` fournit la base des URL** : `__PDFJS_BASE__` vaut `"/vendor/pdfjs/<version>"`. Il sert pour les adresses utilisées à l'exécution : `workerSrc`, `cMapUrl`, `standardFontDataUrl`, `wasmUrl` et `iccUrl`.
 
-Ce que contient un module :
-- `import * as pdfjsLib from '__PDFJS__/build/pdf.min.mjs'`, puis `pdfjsLib.GlobalWorkerOptions.workerSrc = '__PDFJS__/build/pdf.worker.min.mjs'` ;
-- pour la visionneuse, les composants de `__PDFJS__/web/pdf_viewer.mjs`. Ce fichier lit `globalThis.pdfjsLib` lors de son chargement. **À vérifier sur la version retenue** : si `pdf.min.mjs` ne remplit pas lui-même `globalThis.pdfjsLib`, l'affecter dans le module, puis charger `pdf_viewer.mjs` par un `import()` dynamique ;
-- un traitement d'erreur : tout échec (chargement ou `getDocument`) affiche le repli de téléchargement (§5.2).
+**Contenu d'un module**
+- `import * as pdfjsLib from 'pdfjs-dist/build/pdf.min.mjs'`, puis `pdfjsLib.GlobalWorkerOptions.workerSrc = __PDFJS_BASE__ + '/build/pdf.worker.min.mjs'`.
+- Pour la visionneuse, les composants de `pdfjs-dist/web/pdf_viewer.mjs`. Ce fichier lit `globalThis.pdfjsLib` au moment où il se charge. **À vérifier sur la version retenue** : si `pdf.min.mjs` ne remplit pas lui-même `globalThis.pdfjsLib`, l'affecter dans le module, puis charger `pdf_viewer.mjs` avec un `import()` dynamique.
+- Un traitement d'erreur : tout échec (chargement ou `getDocument`) affiche le repli de téléchargement (§5.2).
 
-On n'ajoute pas de bundler (Rollup, esbuild) : il apporterait un outil de plus pour peu de gain, puisque pdf.js est déjà minifié et que le worker doit de toute façon rester un fichier séparé. On pourra en ajouter un si ces modules grossissent.
+L'admin n'accède à pdf.js que par la fonction `window.decouvertoPdf.firstPage` (§6).
 
-Les autres scripts du site (navigation, chansons, liste des documents, admin AngularJS) restent en ES5 avec browserify. L'admin n'accède à pdf.js que par la fonction `window.decouvertoPdf.firstPage` (§6).
+### 7.6 Points à vérifier pour le déploiement
 
-### 7.4 Points à vérifier pour le déploiement
-
-- **Type MIME des `.mjs`** : Express (selon la version de `send` / `mime`) et Caddy doivent servir `.mjs` en `text/javascript`, sinon le navigateur refuse le module. Si ce n'est pas le cas, forcer l'en-tête (`setHeaders` dans `express.static`, en-tête Caddy), ou renommer en `.js` dans la tâche Gulp et adapter `workerSrc`.
+- **Type MIME des `.mjs`** : Express (selon la version de `send` / `mime`) et Caddy doivent servir `.mjs` en `text/javascript`, sinon le navigateur refuse le module. Si ce n'est pas le cas, deux solutions :
+  - forcer l'en-tête (`setHeaders` dans `express.static`, ou en-tête Caddy) ;
+  - produire des `.js` dans le script de build et adapter `workerSrc`.
 - **[Caddyfile](Caddyfile)** (si toujours utilisé) : `/vendor` est actuellement proxifié vers Express, ce qui fonctionne. Pour l'aligner sur `/javascripts`, ajouter `/vendor` à `except` avec un `Cache-Control` long.
 - Le build (`npm run build`) doit être lancé **avant** `docker build`, comme aujourd'hui pour les fichiers minifiés.
 
@@ -310,7 +378,7 @@ Les autres scripts du site (navigation, chansons, liste des documents, admin Ang
 
 ## 8. Génération des pages de garde et des vignettes (1ʳᵉ page du PDF)
 
-**Choix retenu : le rendu se fait côté navigateur, dans l'admin, avec pdf.js.** Aucune dépendance native n'est ajoutée sur le serveur : pas de `canvas` Node, de `poppler` ni de `sharp`, ce qui convient à `node:12`.
+**Choix retenu : le rendu se fait côté navigateur, dans l'admin, avec pdf.js.** Aucune dépendance native n'est ajoutée sur le serveur : pas de `canvas` Node, de `poppler` ni de `sharp`.
 
 Fonctionnement :
 1. L'admin choisit la source du visuel :
@@ -318,7 +386,7 @@ Fonctionnement :
    - **(b) un PDF local** : le PDF du livre est rendu dans le navigateur mais **n'est jamais envoyé au serveur**. C'est utile pour un livre encore en vente dont on ne veut pas publier le PDF ;
    - **(c) une image** envoyée directement ;
    - **(d) aucun visuel**, ce qui affiche le logo de livre.
-2. Le module `pdf-cover` (§7.3), appelé par le service `pdfFirstPage`, rend la page 1 dans un `<canvas>` avec une largeur fixe (environ 600 px), puis appelle `canvas.toBlob('image/webp', 0.85)`. Il faut vérifier `blob.type` et repasser en `image/jpeg` si le navigateur ne sait pas encoder le WebP (Safari).
+2. Le module `pdf-cover` (§7.5), appelé par le service `pdfFirstPage`, rend la page 1 dans un `<canvas>` avec une largeur fixe (environ 600 px), puis appelle `canvas.toBlob('image/webp', 0.85)`. Il faut vérifier `blob.type` et repasser en `image/jpeg` si le navigateur ne sait pas encoder le WebP (Safari).
 3. L'aperçu s'affiche dans le formulaire, puis l'image est envoyée avec `ng-file-upload` (champ `cover` ou `thumbnail`).
 4. Le même mécanisme produit **automatiquement la vignette** à la publication d'un document (§6), ainsi que le nombre de pages.
 
@@ -342,14 +410,38 @@ Fonctionnement :
 - pdf.js est configuré avec `isEvalSupported: false` et maintenu à jour (version exacte, mise à jour volontaire).
 - Les chemins de fichiers sont toujours dérivés des noms stockés (`path.basename`), jamais des paramètres d'URL.
 - Accessibilité : `aria-label` sur les boutons de la visionneuse, `alt` sur les visuels (titre du livre ou du document), et navigation au clavier dans la barre d'outils.
+- Le passage à Node 26 LTS (phase 0a) remet le serveur sur une version qui reçoit des correctifs de sécurité.
 
 ---
 
 ## 11. Plan de livraison par phases
 
+### Phase 0a : mise à jour de Node.js (§7.1)
+- [ ] Ajouter `.nvmrc` (`26`) et le champ `engines` ; installer Node 26 en local.
+- [ ] Passer le Dockerfile en `node:26` et reconstruire l'image ; ajouter le volume anonyme `node_modules` dans `docker-compose-dev.yml`.
+- [ ] Ne garder qu'un fichier de verrouillage, `package-lock.json`, régénéré ; supprimer `npm-shrinkwrap.json`.
+- [ ] Recette serveur :
+  - [ ] connexion à l'admin, et session conservée après un redémarrage ;
+  - [ ] gestion des utilisateurs ;
+  - [ ] publication du ZIP d'une randonnée et envoi d'une chanson ;
+  - [ ] mail de statistiques.
+- [ ] Si la partie MongoDB ne fonctionne plus : appliquer le plan B (§7.1).
+- [ ] Mettre Node à jour sur l'hôte systemd, si ce mode de déploiement est encore utilisé.
+- **Critère de fin** : le site et l'admin fonctionnent sous Node 26, en dev (Docker) comme en production, sans erreur au démarrage.
+
+### Phase 0b : passage de Gulp à esbuild + Lightning CSS (§7.2)
+- [ ] Écrire `scripts/build.mjs` : bundles classiques, CSS, HTML, et modes `build` / `--watch` / `--only`.
+- [ ] Mettre à jour les scripts npm et les dépendances ; supprimer `gulpfile.js`.
+- [ ] Retirer de git les `build.js` générés et les ignorer.
+- [ ] Recette, page par page :
+  - [ ] accueil (carte), liste des randonnées, aperçu d'une randonnée (graphique de dénivelé), téléchargement GPX ;
+  - [ ] chansons (lecteur, recherche, mode aléatoire) et menu mobile ;
+  - [ ] admin : connexion, éditeur TinyMCE, envoi de fichiers, QR code.
+- **Critère de fin** : toutes les pages fonctionnent sans erreur dans la console, le rendu CSS est identique, et le rechargement automatique marche en dev.
+
 ### Phase 1 : socle pdf.js
-- [ ] Ajouter `pdfjs-dist` (version exacte) et créer la tâche `vendor-pdfjs`, intégrée à `default`.
-- [ ] Créer la tâche `js-modules` (jeton de version, terser) et un premier module de test.
+- [ ] Ajouter `pdfjs-dist` (version exacte) et l'étape de copie versionnée (§7.4).
+- [ ] Ajouter les entrées ESM, le plugin `pdfjs-vendor` et un module de test (§7.5).
 - [ ] Vérifier le type MIME `.mjs` en local et derrière Caddy.
 - **Critère de fin** : une page de test rend un PDF local sans aucune requête vers un CDN (à contrôler dans l'onglet réseau).
 
@@ -365,7 +457,7 @@ Fonctionnement :
 ### Phase 4 : pages publiques Documents
 - [ ] Liste avec recherche et filtre par catégorie, et redirection `#livre=`.
 - [ ] Visionneuse : barre d'outils, repli de téléchargement, meta OG.
-- [ ] Tâche Gulp `js-documents`, module `document-viewer/index.mjs` et styles dans `index-styles.css`.
+- [ ] Entrée esbuild `documents`, module `document-viewer/index.mjs` et styles dans `index-styles.css`.
 - **Critère de fin** : consultation et téléchargement OK sur ordinateur et mobile ; un gros livre s'affiche progressivement (requêtes Range).
 
 ### Phase 5 : back-end et admin Livres
@@ -389,13 +481,14 @@ Fonctionnement :
 
 ## 12. Questions ouvertes
 
-1. **Navigateurs anciens** : le repli « téléchargement » suffit-il pour les navigateurs qui ne gèrent pas pdf.js 5.x en modules ES ? (Recommandation : oui.)
-2. **Volume de la migration** : combien de documents y a-t-il, et où se trouve l'ancien dépôt ? Selon la réponse, on importe à la main ou par script.
-3. **Taille maximale des PDF** : les livres numérisés peuvent dépasser 100 Mo. Quelle limite fixer pour multer, et faut-il revoir le délai d'expiration (`timeouts 2m`) de Caddy pour l'envoi ?
-4. **Ordre des livres** : l'ordre d'insertion suffit-il, ou faut-il un champ `order` modifiable dans l'admin ?
-5. **Statut des livres** : faut-il afficher un badge « Épuisé / archivé » ou « En vente », et un lien vers `boutique.decouverto.fr` pour les livres encore vendus ?
-6. **Format des descriptions** : texte brut comme les chansons (recommandé), ou HTML via TinyMCE comme les `metas` ?
-7. **Catégories de documents** : la liste `presentation` / `livre-archive` / `vulgarisation` est-elle complète ?
+1. **Navigateurs anciens.** pdf.js 6 n'existe qu'en modules ES, et les bundles esbuild ciblent ES2017. Le repli « téléchargement » suffit-il ? Le commit « Go back to ES5 » visait-il des navigateurs anciens, ou seulement la compatibilité avec uglify ? (Recommandation : ES2017 suffit.)
+2. **Déploiement en production** : Docker ([docker-compose.yml](docker-compose.yml)) ou service systemd ([decouverto-website.service](decouverto-website.service)) ? La réponse indique où mettre Node à jour.
+3. **Volume de la migration** : combien de documents y a-t-il, et où se trouve l'ancien dépôt ? Selon la réponse, on importe à la main ou par script.
+4. **Taille maximale des PDF** : les livres numérisés peuvent dépasser 100 Mo. Quelle limite fixer pour multer, et faut-il revoir le délai d'expiration (`timeouts 2m`) de Caddy pour l'envoi ?
+5. **Ordre des livres** : l'ordre d'insertion suffit-il, ou faut-il un champ `order` modifiable dans l'admin ?
+6. **Statut des livres** : faut-il afficher un badge « Épuisé / archivé » ou « En vente », et un lien vers `boutique.decouverto.fr` pour les livres encore vendus ?
+7. **Format des descriptions** : texte brut comme les chansons (recommandé), ou HTML via TinyMCE comme les `metas` ?
+8. **Catégories de documents** : la liste `presentation` / `livre-archive` / `vulgarisation` est-elle complète ?
 
 ---
 
@@ -404,11 +497,18 @@ Fonctionnement :
 | Fichier | Action |
 |---|---|
 | `PLAN-DOCUMENTS-LIVRES.md` | ce document |
-| [package.json](package.json) | + `pdfjs-dist`, `gulp-terser` (et éventuellement `gulp-replace`) en devDependencies, + script `build-pdfjs` |
-| [gulpfile.js](gulpfile.js) | + `vendor-pdfjs`, `vendor`, `js-documents`, `js-modules` et leurs watch |
-| [.gitignore](.gitignore) | + `documents/*`, `books/*`, `public/vendor/`, nouveaux `build.js` et `build.mjs` |
+| `.nvmrc` | nouveau (`26`) |
+| [dockerfile](dockerfile) | `FROM node:26` |
+| [docker-compose-dev.yml](docker-compose-dev.yml) | + volume anonyme `/usr/src/app/node_modules` |
+| [decouverto-website.service](decouverto-website.service) | Node de l'hôte à mettre à jour (si ce mode est utilisé) |
+| [package.json](package.json) | + `engines`, `browserslist` ; scripts `build` / `serve` / `--only` ; − Gulp et browserify ; + `esbuild`, `lightningcss`, `browserslist`, `html-minifier-terser`, `pdfjs-dist` |
+| [npm-shrinkwrap.json](npm-shrinkwrap.json) | supprimé |
+| [package-lock.json](package-lock.json) | régénéré (npm de Node 26) |
+| [gulpfile.js](gulpfile.js) | supprimé |
+| `scripts/build.mjs` | nouveau (esbuild, Lightning CSS, HTML, copie de pdf.js, entrées ESM, mode watch) |
+| [.gitignore](.gitignore) | + `documents/*`, `books/*`, `public/vendor/`, tous les `build.js` et `build.mjs` (retirer `chansons/build.js` de git) |
+| [models/](models/), [app.js](app.js), [routes/admin.js](routes/admin.js), [policies/auth.js](policies/auth.js) | *(plan B seulement)* remplacement de waterline par le pilote `mongodb` |
 | [bin/decouverto-website](bin/decouverto-website) | + stores `documents` / `books`, création des dossiers, meta `documents`, statistiques |
-| [app.js](app.js) | + montages statiques `/fichiers/*`, + `/api/documents`, `/api/books` |
 | `routes/documents-api.js` | nouveau |
 | `routes/books-api.js` | nouveau |
 | [routes/index.js](routes/index.js) | + `/documents/`, `/documents/:id/`, `/documents/:id/telecharger`, jointure dans `/livres/`, sitemap |
@@ -417,9 +517,9 @@ Fonctionnement :
 | [views/books.ejs](views/books.ejs) | refonte |
 | [views/includes/nav.ejs](views/includes/nav.ejs), [views/index.ejs](views/index.ejs), [views/includes/footer.ejs](views/includes/footer.ejs) | liens Documents |
 | [views/admin.ejs](views/admin.ejs) | + `<script type="module">` vers `pdf-cover/build.mjs` |
-| `public/javascripts/documents/index.js` | nouveau (ES5, browserify) |
-| `public/javascripts/document-viewer/index.mjs` | nouveau (module ES, pipeline `js-modules`) |
-| `public/javascripts/pdf-cover/index.mjs` | nouveau (module ES pour l'admin, pipeline `js-modules`) |
+| `public/javascripts/documents/index.js` | nouveau (bundle classique esbuild) |
+| `public/javascripts/document-viewer/index.mjs` | nouveau (entrée ESM esbuild) |
+| `public/javascripts/pdf-cover/index.mjs` | nouveau (entrée ESM esbuild, admin) |
 | `public/javascripts/admin/services/pdf-first-page.js` | nouveau |
 | `public/javascripts/admin/controllers/{list,publish,edit}-{document,book}.js` | nouveaux (6) |
 | `public/views/{list,publish,edit}-{document,book}.html` | nouvelles (6) |
