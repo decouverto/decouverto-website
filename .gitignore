@@ -14,3 +14,4 @@ shops.json
 highlights.json
 public/javascripts/nav/build.js
 songs/*
+tmp/decouverto-mongo.gz
