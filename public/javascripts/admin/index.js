@@ -16,7 +16,8 @@ app.config(['$routeProvider', function ($routeProvider) {
     // Route configuration
     $routeProvider
         .when('/', {
-            templateUrl: '/views/home.html',
+            // Browsers keep the views for 3 days: change the number when the home page changes with the styles
+            templateUrl: '/views/home.html?v=2',
             controller: 'HomeCtrl'
         })
         .when('/publish/', {
