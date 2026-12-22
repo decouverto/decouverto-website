@@ -1355,59 +1355,114 @@ a.categories-link:hover {
     outline-offset: 2px;
 }
 
-/* Page of a document */
+/* Page of a document: exactly as tall as the window, so that only the document scrolls */
+.reader,
+.reader body {
+    /* The visible height on a phone, without the address bar */
+    height: 100dvh;
+}
+
+/* Nothing is fixed: everything has its own place above or below the viewer */
+.reader nav.nav {
+    position: relative;
+    flex: none;
+}
+
+.reader header.nav-container {
+    padding-top: 0;
+}
+
+.reader .license-warning {
+    position: static;
+    flex: none;
+    margin-top: auto;
+}
+
+.document-viewer {
+    display: block;
+    flex: 1 1 0;
+    min-height: 200px;
+    width: 100%;
+    border: 0;
+}
+
 .document-page {
     flex: none;
-    padding: 1.5rem 3rem;
+    padding: 0.75rem 1rem;
+}
+
+.document-page__header {
+    display: grid;
+    grid-template-columns: 1fr minmax(0, auto) 1fr;
+    align-items: center;
+    gap: 0.5rem 1rem;
+}
+
+.document-page__title {
+    text-align: center;
+}
+
+.document-page h2 {
+    margin: 0 0 0.3rem;
+    font-size: 1.8rem;
+}
+
+.document-page__details {
+    color: #555;
+}
+
+/* The whole text is on the list of the documents */
+.document-page__description {
+    display: -webkit-box;
+    max-width: 800px;
+    margin: 0.4rem auto 0;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
 }
 
 .document-page__actions {
     display: flex;
     flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 0.5rem;
 }
 
-/* "Back" on the left, the others on the right */
-.document-page__actions .action-btn:first-child {
-    margin-right: auto;
-}
-
-.document-page h2 {
-    margin: 1.5rem auto 0.75rem;
-    font-size: 2.4rem;
-}
-
-.document-page__details {
-    color: #555;
-    text-align: center;
-}
-
-.document-page__description {
-    max-width: 800px;
-    margin: 1rem auto 0;
-    white-space: pre-line;
-}
-
 .document-page .card {
-    margin-top: 1.5rem;
+    margin-top: 1rem;
 }
 
-/* Fills the window, between the navigation bar and the legal notice */
-.document-viewer {
-    display: block;
-    flex: none;
-    width: 100%;
-    height: calc(100vh - 5rem);
-    height: calc(100dvh - 5rem);
-    border: 0;
-}
-
-@media (max-width: 700px) {
-    .document-page {
-        padding: 1rem;
+/* Small windows: the space goes to the document */
+@media (max-width: 850px), (max-height: 700px) {
+    .reader header.nav-container {
+        display: none;
     }
 
     .document-page h2 {
-        font-size: 1.7rem;
+        font-size: 1.3rem;
+    }
+}
+
+@media (max-width: 850px) {
+    .document-page__header {
+        grid-template-columns: auto 1fr;
+    }
+
+    .document-page__title {
+        grid-row: 2;
+        grid-column: 1 / -1;
+    }
+}
+
+/* Phone held sideways */
+@media (max-height: 500px) {
+    .document-page {
+        padding: 0.3rem 1rem;
+    }
+
+    .document-page__details,
+    .document-page__description {
+        display: none;
     }
 }

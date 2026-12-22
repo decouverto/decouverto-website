@@ -36,7 +36,10 @@ document.addEventListener('webviewerloaded', ({ detail: { source } }) => {
     // Firefox does not have "Open" either: the page shows a single document
     source.document.getElementById('secondaryOpenFile').hidden = true;
 
-    app.initializedPromise.then(() => app.open({ url: frame.dataset.file, originalUrl: frame.dataset.name })).catch(err => {
+    app.initializedPromise.then(() => app.open({ url: frame.dataset.file, originalUrl: frame.dataset.name })).then(() => {
+        // The arrows and the space bar scroll the document without having to click on it first
+        if (document.activeElement === document.body) source.focus();
+    }).catch(err => {
         console.error(err);
         showFallback();
     });
