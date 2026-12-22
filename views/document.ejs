@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <title>Découverto | <%= document.title %></title>
+    <link rel="stylesheet" href="/stylesheets/index-styles.min.css" />
+    <link rel="manifest" href="/manifest.json">
+    <link href="/favicon.ico" rel="shortcut icon" type="image/x-icon">
+    <meta name="theme-color" content="#dc3133">
+    <meta name="msapplication-navbutton-color" content="#dc3133">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="utf-8">
+    <meta name="description" itemprop="description" content="<%= document.description || 'Document de l\'association Découverto à lire en ligne : ' + document.title %>">
+    <meta itemprop="name" content="Découverto | <%= document.title %>">
+    <meta name="image" itemprop="image" content="https://decouverto.fr<%= document.thumbnail ? '/fichiers/documents/' + document.thumbnail : '/icons/512.png' %>">
+    <meta name="og:title" content="Découverto | <%= document.title %>">
+    <meta name="og:description" content="<%= document.description || 'Document de l\'association Découverto à lire en ligne : ' + document.title %>">
+    <meta name="og:image" content="https://decouverto.fr<%= document.thumbnail ? '/fichiers/documents/' + document.thumbnail : '/icons/512.png' %>">
+    <meta name="og:url" content="https://decouverto.fr/documents/<%= document.id %>/">
+    <meta name="og:site_name" content="Découverto">
+    <meta name="og:locale" content="fr_FR">
+    <meta name="fb:admins" content="1803338833217763">
+    <meta name="og:type" content="website">
+    <% if (!document.listed) { %>
+        <meta name="robots" content="noindex">
+    <% } %>
+</head>
+
+<body>
+    <%- include('includes/nav', {activePage: 'documents' }); %>
+        <section class="content content-wide document-page">
+            <p><a href="/documents/">← Tous les documents</a></p>
+            <h2><%= document.title %></h2>
+            <% if (document.description) { %>
+                <p class="document-page__description"><%= document.description %></p>
+            <% } %>
+            <p class="media-card__details"><span class="badge"><%= categoryTitle %></span> <%= details %></p>
+            <div class="document-page__actions">
+                <% if (document.downloadable) { %>
+                    <a class="action-btn" href="/documents/<%= document.id %>/telecharger">Télécharger</a>
+                <% } %>
+                <% if (book) { %>
+                    <a class="action-btn" href="/livres/#<%= book.id %>">Voir la fiche du livre</a>
+                <% } %>
+            </div>
+
+            <div id="document-viewer" class="viewer" data-file="/fichiers/documents/<%= document.file %>" hidden>
+                <div class="viewer__toolbar" role="group" aria-label="Commandes de lecture">
+                    <div class="viewer__group">
+                        <button type="button" data-action="previous" aria-label="Page précédente" title="Page précédente">‹</button>
+                        <label>Page <input type="number" data-role="page" min="1" value="1"> / <span data-role="pages">…</span></label>
+                        <button type="button" data-action="next" aria-label="Page suivante" title="Page suivante">›</button>
+                    </div>
+                    <div class="viewer__group">
+                        <button type="button" data-action="zoom-out" aria-label="Réduire" title="Réduire">−</button>
+                        <button type="button" data-action="zoom-in" aria-label="Agrandir" title="Agrandir">+</button>
+                        <button type="button" data-action="fit">Ajuster à la largeur</button>
+                        <button type="button" data-action="fullscreen" aria-pressed="false" hidden>Plein écran</button>
+                    </div>
+                    <form class="viewer__group" data-role="search" role="search">
+                        <input type="search" data-role="query" placeholder="Rechercher un mot" aria-label="Rechercher dans le texte">
+                        <button type="button" data-action="previous-match" aria-label="Résultat précédent" title="Résultat précédent">↑</button>
+                        <button type="submit" aria-label="Résultat suivant" title="Résultat suivant">↓</button>
+                        <span data-role="matches" role="status"></span>
+                    </form>
+                </div>
+                <div class="viewer__stage">
+                    <p class="viewer__loading" data-role="loading" role="status">Chargement du document…</p>
+                    <div class="viewer__container" tabindex="0" aria-label="<%= document.title %>">
+                        <div class="pdfViewer"></div>
+                    </div>
+                </div>
+            </div>
+            <div id="document-fallback" class="card card-blue" hidden>
+                <p>Votre navigateur ne permet pas la lecture en ligne de ce document.</p>
+                <% if (document.downloadable) { %>
+                    <a href="/documents/<%= document.id %>/telecharger">Télécharger le document</a>
+                <% } %>
+            </div>
+            <noscript>
+                <div class="card card-blue">
+                    <p>Votre navigateur ne permet pas la lecture en ligne : vous devez activer le Javascript.</p>
+                    <% if (document.downloadable) { %>
+                        <a href="/documents/<%= document.id %>/telecharger">Télécharger le document</a>
+                    <% } %>
+                </div>
+            </noscript>
+        </section>
+        <%- include('includes/footer'); %>
+            <script type="text/javascript" src="/javascripts/nav/build.js"></script>
+            <script type="text/javascript">function showFallback() { document.getElementById('document-fallback').hidden = false; }</script>
+            <script nomodule>showFallback();</script>
+            <script type="module" src="/javascripts/document-viewer/build.js" onerror="showFallback()"></script>
+</body>
+
+</html>

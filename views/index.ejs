@@ -36,7 +36,7 @@
             <li><a href="https://podcast.decouverto.fr">Podcasts</a></li>
             <li><a id="go-to-walks">Randonnées</a></li>
             <li><a href="/chansons/">Chansons</a></li>
-            <li><a href="//documents.decouverto.fr/">Documents</a></li>
+            <li><a href="/documents/">Documents</a></li>
         </ul>
     </nav>
     <header class="home">
@@ -56,7 +56,7 @@
             <p>
                 <%= metas.header_second_line_description %>
             </p>
-            <a href="<%= metas.header_second_line_btn_link %>" target="_blank" class="btn">
+            <a href="<%= metas.header_second_line_btn_link %>"<% if (!/^\/(?!\/)/.test(metas.header_second_line_btn_link)) { %> target="_blank"<% } %> class="btn">
                 <%= metas.header_second_line_btn %>
             </a>
         </div>

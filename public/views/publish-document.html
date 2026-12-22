@@ -1,0 +1,41 @@
+<a class="btn previous" ng-click="$goTo('/')"><b>‹</b> Retour</a>
+<h2>Publier un nouveau document</h2>
+<form name="formDocument">
+    <h4>Fichier PDF</h4>
+    <div class="group-upload">
+        <label for="file">Uploader un fichier PDF :</label>
+        <span ngf-select="selectFile($file)" id="file" class="icon-upload clickable"
+            ngf-pattern="'application/pdf'" ngf-accept="'application/pdf'"></span>
+        <span ng-show="file" class="file-selected">Fichier sélectionné : {{file.name}}</span>
+    </div>
+    <p ng-show="reading">Génération de la vignette en cours…</p>
+    <div ng-if="thumbnail">
+        <p>{{doc.pages}} page(s). Vignette, tirée de la première page :</p>
+        <img ngf-src="thumbnail" alt="Aperçu de la vignette" class="cover-preview">
+    </div>
+    <h4>Titre</h4>
+    <input type="text" ng-model="doc.title" ng-change="updateId()" required>
+    <h4>Identifiant</h4>
+    <p class="note">Il sert d'adresse au document et ne pourra plus être modifié : /documents/{{doc.id}}/</p>
+    <input type="text" ng-model="doc.id" ng-pattern="/^[a-z0-9]+(-[a-z0-9]+)*$/" ng-model-options="{ allowInvalid: true }" maxlength="100" required>
+    <p class="warning" ng-show="doc.id && formDocument.$error.pattern">L'identifiant ne peut contenir que des lettres minuscules, des chiffres et des tirets.</p>
+    <h4>Catégorie</h4>
+    <select ng-model="doc.category" ng-options="category.slug as category.title for category in categories" required>
+        <option value="">Choisir une catégorie</option>
+    </select>
+    <h4>Description</h4>
+    <textarea ng-model="doc.description" rows="4" class="full-width"></textarea>
+    <label class="checkbox-container">Visible dans la liste
+        <input type="checkbox" ng-model="doc.listed">
+        <span class="checkmark"></span>
+    </label>
+    <p class="note" ng-hide="doc.listed">Le document sera consultable seulement par son lien.</p>
+    <label class="checkbox-container">Téléchargement autorisé
+        <input type="checkbox" ng-model="doc.downloadable">
+        <span class="checkmark"></span>
+    </label>
+    <input type="submit" class="btn btn-submit" value="Valider"
+        ng-class="{'btn-disabled':formDocument.$invalid || !file || reading}"
+        ng-disabled="formDocument.$invalid || !file || reading" ng-hide="progress" ng-click="upload()">
+    <p ng-show="progress" class="progress-percentage">Progression: {{progress}} %</p>
+</form>

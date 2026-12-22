@@ -83,6 +83,7 @@
     "esbuild": "0.28.2",
     "html-minifier-terser": "^7.2.0",
     "lightningcss": "^1.33.0",
-    "nodemon": "^2.0.7"
+    "nodemon": "^2.0.7",
+    "pdfjs-dist": "6.5.438"
   }
 }

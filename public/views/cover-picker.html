@@ -1,0 +1,27 @@
+<label class="checkbox-container">{{cover.noneLabel}}
+    <input type="radio" name="cover-source" value="none" ng-model="cover.source" ng-change="cover.choose('none')">
+    <span class="checkmark"></span>
+</label>
+<label class="checkbox-container" ng-show="cover.canUseDocument()">Première page du document lié
+    <input type="radio" name="cover-source" value="document" ng-model="cover.source" ng-change="cover.choose('document')">
+    <span class="checkmark"></span>
+</label>
+<label class="checkbox-container">Première page d'un PDF de votre ordinateur
+    <input type="radio" name="cover-source" value="pdf" ng-model="cover.source" ng-change="cover.choose('pdf')">
+    <span class="checkmark"></span>
+</label>
+<label class="checkbox-container">Une image
+    <input type="radio" name="cover-source" value="image" ng-model="cover.source" ng-change="cover.choose('image')">
+    <span class="checkmark"></span>
+</label>
+<div class="group-upload" ng-if="cover.source == 'pdf'">
+    <label for="cover-pdf">Choisir le PDF :</label>
+    <span ngf-select="cover.usePdf($file)" id="cover-pdf" class="icon-upload clickable" ngf-pattern="'application/pdf'" ngf-accept="'application/pdf'"></span>
+    <p class="note">Le PDF n'est pas envoyé au site : seule l'image de sa première page l'est.</p>
+</div>
+<div class="group-upload" ng-if="cover.source == 'image'">
+    <label for="cover-image">Choisir l'image (WebP, JPEG ou PNG) :</label>
+    <span ngf-select="cover.useImage($file)" id="cover-image" class="icon-upload clickable" ngf-pattern="'image/webp,image/jpeg,image/png'" ngf-accept="'image/webp,image/jpeg,image/png'"></span>
+</div>
+<p ng-show="cover.loading">Lecture du PDF en cours…</p>
+<img ng-if="cover.file" ngf-src="cover.file" alt="Aperçu de la page de garde" class="cover-preview">

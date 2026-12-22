@@ -1,5 +1,6 @@
 node_modules/
 public/javascripts/*/build.js
+public/vendor/
 public/stylesheets/index-styles.min.css
 public/stylesheets/admin-styles.min.css
 walks/*
@@ -9,4 +10,6 @@ stats.json
 shops.json
 highlights.json
 songs/*
+documents/*
+books/*
 tmp/

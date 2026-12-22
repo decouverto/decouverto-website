@@ -1,0 +1,31 @@
+<a class="btn previous" ng-click="$goTo('/list-documents/')">
+    <b>‹</b> Retour</a>
+<a class="btn" href="/documents/{{doc.id}}/" target="_blank">Voir</a>
+<p class="warning" ng-show="doc && !doc.listed">Ce document n'est pas dans la liste : pour le partager, transmettez l'adresse de la page « Voir ».</p>
+<h4>Titre du document</h4>
+<input type="text" ng-model="doc.title">
+<h4>Catégorie</h4>
+<select ng-model="doc.category" ng-options="category.slug as category.title for category in categories"></select>
+<h4>Description du document</h4>
+<textarea ng-model="doc.description" rows="4" class="full-width"></textarea>
+<label class="checkbox-container">Visible dans la liste
+    <input type="checkbox" ng-model="doc.listed">
+    <span class="checkmark"></span>
+</label>
+<label class="checkbox-container">Téléchargement autorisé
+    <input type="checkbox" ng-model="doc.downloadable">
+    <span class="checkmark"></span>
+</label>
+<a class="btn" ng-click="updateDocument()">Modifier</a>
+<h4>Fichier et vignette</h4>
+<p class="note">Ces deux actions sont enregistrées immédiatement.</p>
+<p>
+    <img ng-if="doc.thumbnail" ng-src="/fichiers/documents/{{doc.thumbnail}}" alt="Vignette actuelle" class="cover-preview">
+    <span ng-hide="doc.thumbnail">Ce document n'a pas de vignette.</span>
+</p>
+<p>{{doc.pages ? doc.pages + ' page(s), ' : ''}}{{doc.size / 1000000 | number:1}} Mo</p>
+<p ng-show="busy">Traitement en cours…</p>
+<div ng-hide="busy">
+    <a class="btn btn-little" ng-click="updateThumbnail()">Régénérer la vignette</a>
+    <a class="btn btn-little" ngf-select="replaceFile($file)" id="replace-file" ngf-pattern="'application/pdf'" ngf-accept="'application/pdf'">Remplacer le PDF</a>
+</div>

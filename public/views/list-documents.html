@@ -1,0 +1,46 @@
+<a class="btn previous" ng-click="$goTo('/')">
+    <b>‹</b> Retour</a>
+<h2>Liste des documents</h2>
+<p>Il y a aujourd'hui {{documents.length}} document(s).</p>
+<p ng-show="getWithoutThumbnail().length && !progress">
+    <a class="btn btn-little" ng-click="generateThumbnails()">Générer les vignettes manquantes ({{getWithoutThumbnail().length}})</a>
+</p>
+<p ng-show="progress">Génération des vignettes : {{progress.done}} / {{progress.total}}. Veuillez garder cette page ouverte.</p>
+<table ng-show="documents.length">
+    <tr>
+        <th>Id</th>
+        <th>Titre</th>
+        <th>Catégorie</th>
+        <th>Visible dans la liste</th>
+        <th>Téléchargeable</th>
+        <th>Livres liés</th>
+        <th>Actions</th>
+    </tr>
+    <tr ng-repeat="doc in documents">
+        <td>
+            {{doc.id}}
+        </td>
+        <td>
+            {{doc.title}}
+        </td>
+        <td>
+            {{getCategory(doc)}}
+        </td>
+        <td>
+            {{doc.listed ? 'Oui' : 'Non'}}
+        </td>
+        <td>
+            {{doc.downloadable ? 'Oui' : 'Non'}}
+        </td>
+        <td>
+            <span ng-repeat="book in getBooks(doc)">{{book.title}}{{$last ? '' : ', '}}</span>
+        </td>
+        <td>
+            <a class="icon-trash clickable" ng-click="removeDocument(doc)" title="Supprimer"></a>
+            <a class="icon-pencil clickable" ng-click="$goTo('/edit-document/'+doc.id)" title="Modifier"></a>
+            <a class="text-action" href="/documents/{{doc.id}}/" target="_blank">Voir</a>
+            <a class="text-action" ng-if="doc.downloadable" href="/documents/{{doc.id}}/telecharger">Télécharger</a>
+        </td>
+    </tr>
+</table>
+<p ng-hide="documents.length">Aucun document n'a été publié.</p>

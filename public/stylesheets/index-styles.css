@@ -1184,3 +1184,300 @@ a.categories-link:hover {
         gap: 1rem;
     }
 }
+
+/* Documents and books */
+[hidden] {
+    display: none !important;
+}
+
+/* Otherwise a page with little text is as narrow as its text */
+.content-wide {
+    width: 100%;
+}
+
+.media-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 1.5rem;
+    margin: 2rem 0;
+}
+
+.media-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 1.1rem;
+    background: #fff;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    border-radius: 14px;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.06);
+    transition: transform 0.12s ease, box-shadow 0.16s ease;
+    /* The navigation bar covers the top of the page */
+    scroll-margin-top: 5rem;
+}
+
+.media-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.10);
+}
+
+.media-card:target {
+    outline: 2px solid #dc3133;
+    outline-offset: 2px;
+}
+
+.media-card__visual {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 260px;
+    background: #f4f6f7;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.media-card__visual img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.media-card__icon {
+    width: 96px;
+    height: 96px;
+    fill: #dc3133;
+}
+
+.media-card__title {
+    margin: 0;
+    font-size: 1.4rem;
+    text-align: left;
+    line-height: 1.2;
+}
+
+.media-card__description {
+    white-space: pre-line;
+}
+
+.media-card__details {
+    color: #555;
+    font-size: 0.95rem;
+}
+
+.media-card__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: auto;
+}
+
+/* The whole card opens the main link, below the other buttons */
+.media-card__link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 14px;
+}
+
+.media-card__actions .action-btn:not(.media-card__link) {
+    position: relative;
+    z-index: 1;
+}
+
+.action-btn {
+    display: inline-block;
+    padding: 0.6rem 0.9rem;
+    border: 1px solid rgba(0, 0, 0, 0.16);
+    border-radius: 12px;
+    background: #fff;
+    color: #222;
+    font-weight: 600;
+    text-align: center;
+}
+
+.action-btn:hover {
+    background: #f0f0f0;
+}
+
+.action-btn-main {
+    background: #dc3133;
+    border-color: #dc3133;
+    color: #fff;
+}
+
+.action-btn-main:hover {
+    background: #b02525;
+}
+
+.badge {
+    display: inline-block;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    background: #ffcdcb;
+    color: #7a1718;
+    font-size: 0.85rem;
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.chip {
+    padding: 0.5rem 0.9rem;
+    border: 1px solid rgba(220, 49, 51, 0.35);
+    border-radius: 999px;
+    background: #fff;
+    color: #b02525;
+    font: inherit;
+    cursor: pointer;
+}
+
+.chip[aria-pressed="true"] {
+    background: #dc3133;
+    color: #fff;
+}
+
+.documents-intro {
+    margin-bottom: 1.5rem;
+}
+
+.no-result {
+    margin: 2rem 0;
+    text-align: center;
+}
+
+.action-btn:focus-visible,
+.chip:focus-visible,
+.viewer button:focus-visible,
+.viewer input:focus-visible {
+    outline: 2px solid #dc3133;
+    outline-offset: 2px;
+}
+
+/* Document viewer */
+.document-page h2 {
+    margin: 1.5rem auto;
+    font-size: 2.6rem;
+}
+
+.document-page__description {
+    margin-bottom: 1rem;
+    white-space: pre-line;
+}
+
+.document-page__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 1rem 0;
+}
+
+.viewer {
+    display: flex;
+    flex-direction: column;
+    height: 85vh;
+    min-height: 420px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #e4e7e9;
+}
+
+.viewer:fullscreen {
+    height: 100%;
+    border: none;
+    border-radius: 0;
+}
+
+.viewer__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.5rem;
+    background: #333;
+    color: #fff;
+}
+
+.viewer__group {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.viewer__toolbar button,
+.viewer__toolbar input {
+    min-height: 2.3rem;
+    padding: 0.3rem 0.7rem;
+    border: 1px solid #666;
+    border-radius: 6px;
+    background: #fff;
+    color: #222;
+    font: inherit;
+}
+
+.viewer__toolbar button {
+    cursor: pointer;
+}
+
+.viewer__toolbar button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.viewer__toolbar input[type="number"] {
+    width: 4.5rem;
+    text-align: center;
+}
+
+.viewer__toolbar input[type="search"] {
+    width: 13rem;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.viewer__stage {
+    position: relative;
+    flex: 1;
+}
+
+/* pdf.js requires this position */
+.viewer__container {
+    position: absolute;
+    inset: 0;
+    overflow: auto;
+}
+
+.viewer__loading {
+    position: absolute;
+    top: 2rem;
+    width: 100%;
+    text-align: center;
+}
+
+/* The general rules of the site would shift the links and the text laid over the pages */
+.viewer .pdfViewer .page {
+    box-sizing: content-box;
+}
+
+.viewer .pdfViewer section {
+    padding: 0;
+}
+
+@media (max-width: 700px) {
+    .document-page {
+        padding: 1.5rem 0.5rem;
+    }
+
+    .document-page h2 {
+        font-size: 1.8rem;
+    }
+
+    .viewer__toolbar {
+        justify-content: center;
+    }
+}

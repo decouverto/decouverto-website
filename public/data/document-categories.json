@@ -1,0 +1,17 @@
+[
+    {
+        "slug": "presentation",
+        "title": "Présentation",
+        "filter": "Présentations"
+    },
+    {
+        "slug": "livre-archive",
+        "title": "Livre archivé",
+        "filter": "Livres archivés"
+    },
+    {
+        "slug": "vulgarisation",
+        "title": "Vulgarisation",
+        "filter": "Vulgarisation"
+    }
+]

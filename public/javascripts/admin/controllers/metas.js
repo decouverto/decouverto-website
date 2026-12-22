@@ -24,6 +24,14 @@ module.exports = ['$scope', '$http', '$rootScope', 'notie', '$location', functio
         {
             id: 'books',
             name: 'Livres',
+            note: 'Introduction de la page des livres',
+            type: 'html',
+            value: ''
+        },
+        {
+            id: 'documents',
+            name: 'Documents',
+            note: 'Introduction de la page des documents',
             type: 'html',
             value: ''
         },

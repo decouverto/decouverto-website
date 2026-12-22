@@ -1,0 +1,18 @@
+<a class="btn previous" ng-click="$goTo('/list-books/')">
+    <b>‹</b> Retour</a>
+<h4>Titre du livre</h4>
+<input type="text" ng-model="book.title">
+<h4>Description du livre</h4>
+<textarea ng-model="book.description" rows="4" class="full-width"></textarea>
+<h4>Document lié</h4>
+<select ng-model="book.document_id" ng-options="doc.id as doc.title for doc in documents" ng-change="changeDocument()">
+    <option value="">Aucun</option>
+</select>
+<h4>Page de garde</h4>
+<div ng-if="book.cover">
+    <img ng-src="/fichiers/livres/{{book.cover}}" alt="Page de garde actuelle" class="cover-preview">
+    <p><a class="btn btn-little" ng-click="removeCover()">Retirer la page de garde</a></p>
+</div>
+<p ng-if="book && !book.cover">Ce livre n'a pas de page de garde : la page affiche la vignette du document lié, ou le logo de livre.</p>
+<div ng-include="'/views/cover-picker.html'"></div>
+<a class="btn" ng-click="updateBook()" ng-hide="cover.loading">Modifier</a>

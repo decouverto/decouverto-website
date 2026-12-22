@@ -1,19 +1,22 @@
 <#
 .SYNOPSIS
-    Backs up the data of decouverto.fr (walks, songs/sounds, metadata) to this
+    Backs up the data of decouverto.fr (walks, songs/sounds, documents, books,
+    metadata) to this
     Windows machine with scp. The code is NOT copied (it lives in git).
 
 .DESCRIPTION
     Copied from <RemoteDir> on the server:
       - walks/            walk folders, zips, index.json, first-points.json
       - songs/            audio files + index.json
+      - documents/        PDF files, thumbnails + index.json
+      - books/            covers + index.json
       - metas.json, shops.json, highlights.json, stats.json
 
     NOT covered: MongoDB (admin users and sessions). Use mongodump for that.
     A missing JSON file on the server is reported as a warning and skipped.
 
 .PARAMETER Parallel
-    Copy walks/ and songs/ at the same time. Needs passwordless SSH (see below).
+    Copy the folders at the same time. Needs passwordless SSH (see below).
 
 .EXAMPLE
     .\save-windows.ps1
@@ -27,7 +30,7 @@
 # ---------------------------------------------------------------------------
 # ONE-TIME SETUP: passwordless SSH login (Windows has no ssh-copy-id)
 #
-# Without it, scp asks for the server password once per command (6 times here)
+# Without it, scp asks for the server password once per command (8 times here)
 # and -Parallel cannot work.
 #
 # 1. Create a key pair (skip if %USERPROFILE%\.ssh\id_ed25519 already exists):
@@ -79,7 +82,7 @@ $remote = "${User}@${Server}:${RemoteDir}"
 $failed = New-Object System.Collections.Generic.List[string]
 
 # The destination must exist: with "scp -r", an existing destination receives
-# the folder itself (walks\, songs\) instead of its content being merged in.
+# the folder itself (walks\, songs\...) instead of its content being merged in.
 New-Item -ItemType Directory -Force $Destination | Out-Null
 
 function Copy-FromServer {
@@ -105,26 +108,27 @@ foreach ($file in 'metas.json', 'shops.json', 'highlights.json', 'stats.json') {
     Copy-FromServer -Name $file
 }
 
-# --- Walks and songs (sounds) ----------------------------------------------
+# --- Walks, songs (sounds), documents and books ----------------------------
+$folders = 'walks', 'songs', 'documents', 'books'
 if ($Parallel) {
-    Write-Host '==> walks and songs, in parallel' -ForegroundColor Cyan
-    $procs = foreach ($dir in 'walks', 'songs') {
+    Write-Host "==> $($folders -join ', '), in parallel" -ForegroundColor Cyan
+    $procs = foreach ($dir in $folders) {
         $p = Start-Process scp -ArgumentList "-P $Port -r `"$remote/$dir`" `"$Destination`"" -NoNewWindow -PassThru
         $null = $p.Handle   # keeps the handle open so ExitCode is readable afterwards
         $p
     }
     $procs | Wait-Process
-    $names = @('walks', 'songs')
     for ($i = 0; $i -lt $procs.Count; $i++) {
         if ($procs[$i].ExitCode -ne 0) {
-            Write-Warning "Failed: $($names[$i]) (scp exit code $($procs[$i].ExitCode))"
-            $failed.Add($names[$i])
+            Write-Warning "Failed: $($folders[$i]) (scp exit code $($procs[$i].ExitCode))"
+            $failed.Add($folders[$i])
         }
     }
 }
 else {
-    Copy-FromServer -Name 'walks' -Recurse
-    Copy-FromServer -Name 'songs' -Recurse
+    foreach ($dir in $folders) {
+        Copy-FromServer -Name $dir -Recurse
+    }
 }
 
 # --- Summary ----------------------------------------------------------------

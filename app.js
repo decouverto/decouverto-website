@@ -43,6 +43,18 @@ app.use('/save/metas.json', express.static(path.join(__dirname, 'metas.json'), {
 app.use('/save/shops.json', express.static(path.join(__dirname, 'shops.json'), { maxAge: 3600000, immutable: false }));
 app.use('/songs', express.static(path.join(__dirname, 'songs'), { maxAge: 3600000, immutable: false }));
 
+// /documents/ and /livres/ are pages: their files have their own prefix.
+// Only the files sent from the admin are served: index.json also names the documents that are not listed
+function serveUploads(dir) {
+    var serve = express.static(path.join(__dirname, dir), { maxAge: 3600000 });
+    return function (req, res, next) {
+        if (!/^\/[0-9a-f]{32}\.(pdf|webp|jpg|png)$/.test(req.path)) return next();
+        serve(req, res, next);
+    };
+}
+app.use('/fichiers/documents', serveUploads('documents'));
+app.use('/fichiers/livres', serveUploads('books'));
+
 app.use('/walks', function (req, res, next) {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, PUT, PATCH, DELETE');
@@ -97,6 +109,8 @@ app.use('/api/stats', require('./routes/stats-api'));
 app.use('/api/shops', require('./routes/shops-api'));
 app.use('/api/highlights', require('./routes/highlights-api'));
 app.use('/api/songs', require('./routes/songs-api'));
+app.use('/api/documents', require('./routes/documents-api'));
+app.use('/api/books', require('./routes/books-api'));
 app.use('/api/force-tasks', require('./routes/force-tasks-api'));
 
 // authentication

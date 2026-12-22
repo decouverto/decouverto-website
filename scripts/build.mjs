@@ -1,7 +1,7 @@
 // Builds the front-end files.
 //   node scripts/build.mjs                minified files, for production
 //   node scripts/build.mjs --watch        readable files, rebuilt and reloaded on each change
-//   node scripts/build.mjs --only=index   a single target: a bundle name, "css" or "license"
+//   node scripts/build.mjs --only=index   a single target: a bundle name, "css", "license" or "pdfjs"
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -18,11 +18,37 @@ const watch = process.argv.includes('--watch');
 const only = process.argv.find(arg => arg.startsWith('--only='))?.slice('--only='.length);
 
 // public/javascripts/<name>/index.js -> public/javascripts/<name>/build.js
-const bundles = ['index', 'nav', 'walks', 'preview', 'gpx-download', 'chansons', 'admin'];
+const bundles = ['index', 'nav', 'walks', 'preview', 'gpx-download', 'chansons', 'documents', 'admin'];
+// public/javascripts/<name>/index.mjs -> public/javascripts/<name>/build.js
+// Not build.mjs: the Caddy of the server would send it as text/plain, and browsers refuse such a module
+const modules = ['document-viewer', 'pdf-cover'];
 // public/stylesheets/<name>.css -> public/stylesheets/<name>.min.css
 const stylesheets = ['index-styles', 'admin-styles'];
 
 const cssTargets = browserslistToTargets(browserslist());
+
+// The version is in the path, so that a browser never mixes a cached library with a newer worker
+const pdfjsBase = '/vendor/pdfjs/' + require('pdfjs-dist/package.json').version;
+const pdfjsFiles = [
+    // The standard build needs browsers from 2026: "legacy" also runs on older ones
+    'legacy/build/pdf.min.mjs',
+    'legacy/build/pdf.worker.min.mjs',
+    'legacy/web/pdf_viewer.mjs',
+    'legacy/web/pdf_viewer.css',
+    'legacy/web/images',
+    'cmaps',
+    'standard_fonts',
+    'wasm',
+    'iccs',
+    'LICENSE'
+];
+// "pdfjs-dist/..." stays an import, of the copy made by copyPdfjs
+const pdfjsVendor = {
+    name: 'pdfjs-vendor',
+    setup(build) {
+        build.onResolve({ filter: /^pdfjs-dist\// }, ({ path }) => ({ path: path.replace('pdfjs-dist', pdfjsBase), external: true }));
+    }
+};
 
 function bundleOptions(name) {
     return {
@@ -37,6 +63,28 @@ function bundleOptions(name) {
         define: { 'process.env.NODE_ENV': '"production"', global: 'window' },
         logLevel: 'warning'
     };
+}
+
+function moduleOptions(name) {
+    return {
+        entryPoints: [`public/javascripts/${name}/index.mjs`],
+        outfile: `public/javascripts/${name}/build.js`,
+        bundle: true,
+        format: 'esm',
+        target: 'es2020',
+        minify: !watch,
+        sourcemap: watch ? 'inline' : false,
+        define: { __PDFJS_BASE__: JSON.stringify(pdfjsBase) },
+        plugins: [pdfjsVendor],
+        logLevel: 'warning'
+    };
+}
+
+function copyPdfjs() {
+    fs.rmSync('public/vendor/pdfjs', { recursive: true, force: true });
+    for (const file of pdfjsFiles) {
+        fs.cpSync(`node_modules/pdfjs-dist/${file}`, `public${pdfjsBase}/${file}`, { recursive: true });
+    }
 }
 
 function buildCss(name) {
@@ -58,9 +106,13 @@ async function buildLicense() {
 
 const targets = {
     css: () => stylesheets.forEach(buildCss),
-    license: buildLicense
+    license: buildLicense,
+    pdfjs: copyPdfjs
 };
-for (const name of bundles) targets[name] = () => esbuild.build(bundleOptions(name));
+const scripts = {};
+for (const name of bundles) scripts[name] = bundleOptions(name);
+for (const name of modules) scripts[name] = moduleOptions(name);
+for (const name in scripts) targets[name] = () => esbuild.build(scripts[name]);
 
 async function build(names) {
     await Promise.all(names.map(async name => {
@@ -86,11 +138,11 @@ async function serve(names) {
             });
         }
     };
-    for (const name of names.filter(name => bundles.includes(name))) {
-        const context = await esbuild.context({ ...bundleOptions(name), plugins: [reload] });
+    for (const name of names.filter(name => scripts[name])) {
+        const context = await esbuild.context({ ...scripts[name], plugins: [...scripts[name].plugins || [], reload] });
         await context.watch();
     }
-    await build(names.filter(name => !bundles.includes(name)));
+    await build(names.filter(name => !scripts[name]));
 
     if (names.includes('css')) {
         browserSync.watch(stylesheets.map(name => `public/stylesheets/${name}.css`), watchOptions).on('change', file => {

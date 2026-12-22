@@ -1,0 +1,30 @@
+<a class="btn previous" ng-click="$goTo('/')">
+    <b>‹</b> Retour</a>
+<h2>Liste des livres</h2>
+<p>Il y a aujourd'hui {{books.length}} livre(s).</p>
+<table ng-show="books.length">
+    <tr>
+        <th>Visuel</th>
+        <th>Titre</th>
+        <th>Document lié</th>
+        <th>Actions</th>
+    </tr>
+    <tr ng-repeat="book in books">
+        <td>
+            <img ng-if="getCover(book)" ng-src="{{getCover(book)}}" alt="" class="cover-thumbnail">
+            <span ng-hide="getCover(book)">Logo de livre</span>
+        </td>
+        <td>
+            {{book.title}}
+        </td>
+        <td>
+            {{getDocument(book).title || 'Aucun'}}
+        </td>
+        <td>
+            <a class="icon-trash clickable" ng-click="removeBook(book)" title="Supprimer"></a>
+            <a class="icon-pencil clickable" ng-click="$goTo('/edit-book/'+book.id)" title="Modifier"></a>
+            <a class="text-action" href="/livres/#{{book.id}}" target="_blank">Voir</a>
+        </td>
+    </tr>
+</table>
+<p ng-hide="books.length">Aucun livre n'a été ajouté.</p>

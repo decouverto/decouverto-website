@@ -132,12 +132,12 @@ Les liens vers l'ancien site, à remplacer, se trouvent à ces endroits :
 
 | Méthode | Route | Auth | Rôle |
 |---|---|---|---|
-| GET | `/` | non | Liste |
+| GET | `/` | non | Liste (les documents dont `listed` est faux ne sont renvoyés qu'aux administrateurs) |
 | GET | `/:id` | non | Détail |
 | POST | `/` | oui | Multipart `multer.fields([{name:'file'},{name:'thumbnail'}])` ; corps : `id`, `title`, `description`, `category`, `pages`, `listed`, `downloadable` |
 | PUT | `/:id` | oui | JSON : `title`, `description`, `category`, `listed`, `downloadable` |
 | PUT | `/:id/thumbnail` | oui | Remplace la vignette (multipart `thumbnail`) et, s'il est fourni, le nombre de pages `pages` |
-| PUT | `/:id/file` | oui | *(phase 2, optionnel)* Remplace le PDF |
+| PUT | `/:id/file` | oui | Remplace le PDF, sa vignette et son nombre de pages |
 | DELETE | `/:id` | oui | Supprime le PDF et la vignette, et délie les livres (§2.3) |
 
 Contrôles :
@@ -164,7 +164,7 @@ Contrôles :
   - ajouter `documents: ''` aux valeurs par défaut des `metas` (texte d'intro de la page Documents) ;
   - ajouter des entrées à `generateStats()` : `documents`, `<id>-doc` (consultations), `<id>-dl` (téléchargements).
 - **[app.js](app.js)** :
-  - `app.use('/fichiers/documents', express.static(...))` et `app.use('/fichiers/livres', express.static(...))`, à côté de `/songs` ;
+  - `app.use('/fichiers/documents', ...)` et `app.use('/fichiers/livres', ...)`, à côté de `/songs`. Seuls les fichiers envoyés depuis l'admin sont servis : `index.json` nomme aussi les documents non listés ;
   - `app.use('/api/documents', ...)` et `app.use('/api/books', ...)`, à côté de `/api/songs`.
 - **[routes/index.js](routes/index.js)** :
   - `GET /documents/` : passe les documents dont `listed` est vrai, ainsi que `categories` et `metas`, puis compte la visite (`stats.add('documents')`) ;
@@ -192,13 +192,13 @@ Contrôles :
 ### 5.2 `/documents/:id/` : visionneuse pdf.js (`views/document.ejs`)
 
 - En-tête : titre, description, bouton « Télécharger » (si `downloadable`) et lien « ← Tous les documents ».
-- **Barre d'outils** : page précédente / suivante, champ « page X / N », zoom − / +, « Ajuster à la largeur », plein écran (optionnel). La recherche dans le texte, via `PDFFindController`, est à prévoir en phase 2.
+- **Barre d'outils** : page précédente / suivante, champ « page X / N », zoom − / +, « Ajuster à la largeur », plein écran (masqué si le navigateur ne le permet pas) et recherche dans le texte, via `PDFFindController`. La recherche ne trouve rien dans un PDF scanné sans texte, comme « Balades dans l'histoire de Dabo ».
 - **Zone de lecture** : `PDFViewer`, `EventBus` et `PDFLinkService` de `pdf_viewer.mjs`. Le conteneur doit être en `position: absolute`, ce que `PDFViewer` exige.
 - Échelle par défaut : `page-width` (adaptée au mobile).
-- Options de `getDocument` : `isEvalSupported: false` (défense en profondeur, voir CVE-2024-4367), plus `cMapUrl`, `standardFontDataUrl`, `wasmUrl` et `iccUrl`, qui pointent vers `/vendor/pdfjs/<version>/...` (§7.5).
+- Options de `getDocument` : `disableStream` et `disableAutoFetch`, pour ne télécharger que les pages lues (environ 0,5 Mo sur 13,7 à l'ouverture), plus `cMapUrl`, `standardFontDataUrl`, `wasmUrl` et `iccUrl`, qui pointent vers `/vendor/pdfjs/<version>/...` (§7.5).
 - **Repli** : si le navigateur ne gère pas les modules ES (`<script nomodule>`), si pdf.js échoue, ou en `<noscript>`, afficher le message « Votre navigateur ne permet pas la lecture en ligne », avec le bouton de téléchargement si le document est téléchargeable.
 - Balises meta propres au document : `og:title`, `og:description`, et `og:image` = vignette.
-- JS : `public/javascripts/document-viewer/index.mjs`. C'est un **module ES** qui importe pdf.js. esbuild le compile au format ESM en `build.mjs` (§7.5), et la page le charge avec `<script type="module">`.
+- JS : `public/javascripts/document-viewer/index.mjs`. C'est un **module ES** qui importe pdf.js. esbuild le compile au format ESM en `build.js` (§7.5), et la page le charge avec `<script type="module">`.
 
 ### 5.3 `/livres/` : refonte (`views/books.ejs`)
 
@@ -360,7 +360,7 @@ Garder `waterline` 0.10, `sails-mongo` 0.12 et `connect-mongodb-session` 1.4, qu
 | `license` (gulp-htmlmin) | html-minifier-terser (mêmes options) | `public/mentions-legales.html` |
 | `serve` (browser-sync + `gulp.watch`) | mode `--watch` : esbuild en veille + browser-sync (proxy vers le port 8000) | — |
 | *(nouveau)* | copie versionnée de pdf.js (§7.4) | `public/vendor/pdfjs/<version>/` |
-| *(nouveau)* | entrées ESM (§7.5) | `public/javascripts/<nom>/build.mjs` |
+| *(nouveau)* | entrées ESM (§7.5) | `public/javascripts/<nom>/build.js` |
 
 Les chemins de sortie ne changent pas : **ni les vues EJS ni le Caddyfile ne sont à modifier**.
 
@@ -391,7 +391,7 @@ Les chemins de sortie ne changent pas : **ni les vues EJS ni le Caddyfile ne son
 - `pdfjs-dist` en **version exacte** (pas de `^`) dans `devDependencies`, car il ne sert qu'au moment du build.
 - **Version recommandée : la dernière version stable 6.x** (6.5.438 au 2026-12-21). Elle est maintenue et reçoit les correctifs de sécurité. Depuis la v4, elle est distribuée **uniquement en modules ES**. Les navigateurs qui ne gèrent pas les modules ES reçoivent le repli de téléchargement (§5.2).
 - Arborescence vérifiée sur la 6.5.438 : `build/`, `web/`, `cmaps/`, `standard_fonts/`, `wasm/`, `iccs/`, `legacy/`, `image_decoders/` et `types/`.
-  - `legacy/` contient une version pour navigateurs plus anciens, toujours en modules ES. C'est une option si la compatibilité pose problème.
+  - `legacy/` contient une version pour navigateurs plus anciens, toujours en modules ES. **C'est elle qui est utilisée** : la version standard emploie des fonctions JavaScript trop récentes.
   - `types/` donne l'autocomplétion dans l'éditeur, puisque les sources importent le paquet par son nom (§7.5).
 - L'alternative `3.11.174` (dernière version UMD) n'est **pas recommandée** : elle n'est plus maintenue et reste exposée à la CVE-2024-4367 si `isEvalSupported` n'est pas désactivé.
 - La dépendance optionnelle `@napi-rs/canvas` sert au rendu côté Node, inutile ici. Elle s'installe sans gêner. **Ne pas utiliser `--omit=optional`**, qui retirerait aussi les binaires d'esbuild et de Lightning CSS.
@@ -406,9 +406,9 @@ La version est lue dans `node_modules/pdfjs-dist/package.json`. La mettre dans l
 
 | Source (`node_modules/pdfjs-dist/…`) | Rôle |
 |---|---|
-| `build/pdf.min.mjs` | Bibliothèque principale |
-| `build/pdf.worker.min.mjs` | Worker (`GlobalWorkerOptions.workerSrc`) |
-| `web/pdf_viewer.mjs`, `web/pdf_viewer.css`, `web/images/**` | Composants de visionneuse (`PDFViewer`, `EventBus`, `PDFLinkService`, `PDFFindController`) |
+| `legacy/build/pdf.min.mjs` | Bibliothèque principale |
+| `legacy/build/pdf.worker.min.mjs` | Worker (`GlobalWorkerOptions.workerSrc`) |
+| `legacy/web/pdf_viewer.mjs`, `legacy/web/pdf_viewer.css`, `legacy/web/images/**` | Composants de visionneuse (`PDFViewer`, `EventBus`, `PDFLinkService`, `PDFFindController`) |
 | `cmaps/**` | Polices CJK et encodages (`cMapUrl`) |
 | `standard_fonts/**` | Polices standard non embarquées (`standardFontDataUrl`) |
 | `wasm/**` | Décodeurs d'images (JBIG2, OpenJPEG…) (`wasmUrl`) |
@@ -417,34 +417,32 @@ La version est lue dans `node_modules/pdfjs-dist/package.json`. La mettre dans l
 
 Deux fichiers ne sont pas copiés par défaut :
 - `build/pdf.sandbox.min.mjs` sert aux scripts intégrés dans les PDF, que l'on n'active pas ;
-- `build/pdf.renderer.min.mjs` est présent en 6.5 et son rôle reste à vérifier dans la documentation. On le copiera si la visionneuse en a besoin.
+- `build/pdf.renderer.min.mjs` est un worker de rendu optionnel, utilisé seulement si `GlobalWorkerOptions.rendererSrc` est défini.
 
-Dans [.gitignore](.gitignore), ignorer `public/vendor/` ainsi que tous les `build.js` et `build.mjs`.
+Dans [.gitignore](.gitignore), ignorer `public/vendor/` ainsi que tous les `build.js`.
 
 ### 7.5 Entrées ESM : visionneuse et page de garde
 
 | Source | Sortie | Chargée par |
 |---|---|---|
-| `public/javascripts/document-viewer/index.mjs` | `public/javascripts/document-viewer/build.mjs` | `views/document.ejs` |
-| `public/javascripts/pdf-cover/index.mjs` | `public/javascripts/pdf-cover/build.mjs` | `views/admin.ejs` |
+| `public/javascripts/document-viewer/index.mjs` | `public/javascripts/document-viewer/build.js` | `views/document.ejs` |
+| `public/javascripts/pdf-cover/index.mjs` | `public/javascripts/pdf-cover/build.js` | `views/admin.ejs` |
 
 **Compilation** : esbuild avec `format: 'esm'` et `bundle: true`, plus un petit plugin `pdfjs-vendor`.
 - **Le plugin réécrit les imports de pdf.js.** Tout import `pdfjs-dist/...` devient un import **externe** vers `/vendor/pdfjs/<version>/...`. Le code source importe donc le paquet par son nom, ce qui donne les types dans l'éditeur. Le navigateur, lui, charge la copie versionnée, que son cache garde indépendamment de notre code.
 - **Un `define` fournit la base des URL** : `__PDFJS_BASE__` vaut `"/vendor/pdfjs/<version>"`. Il sert pour les adresses utilisées à l'exécution : `workerSrc`, `cMapUrl`, `standardFontDataUrl`, `wasmUrl` et `iccUrl`.
 
 **Contenu d'un module**
-- `import * as pdfjsLib from 'pdfjs-dist/build/pdf.min.mjs'`, puis `pdfjsLib.GlobalWorkerOptions.workerSrc = __PDFJS_BASE__ + '/build/pdf.worker.min.mjs'`.
-- Pour la visionneuse, les composants de `pdfjs-dist/web/pdf_viewer.mjs`. Ce fichier lit `globalThis.pdfjsLib` au moment où il se charge. **À vérifier sur la version retenue** : si `pdf.min.mjs` ne remplit pas lui-même `globalThis.pdfjsLib`, l'affecter dans le module, puis charger `pdf_viewer.mjs` avec un `import()` dynamique.
+- `import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.min.mjs'`, puis `pdfjsLib.GlobalWorkerOptions.workerSrc`. Les adresses communes aux deux modules sont dans `public/javascripts/shared/pdfjs.mjs`.
+- Pour la visionneuse, les composants de `pdfjs-dist/legacy/web/pdf_viewer.mjs`. Ce fichier lit `globalThis.pdfjsLib` au moment où il se charge. En 6.5.438, `pdf.min.mjs` le remplit lui-même : il suffit de charger les deux dans l'ordre, avec des `import()` dynamiques, dont l'échec affiche le repli.
 - Un traitement d'erreur : tout échec (chargement ou `getDocument`) affiche le repli de téléchargement (§5.2).
 
 L'admin n'accède à pdf.js que par la fonction `window.decouvertoPdf.firstPage` (§6).
 
 ### 7.6 Points à vérifier pour le déploiement
 
-- **Type MIME des `.mjs`** : Express (selon la version de `send` / `mime`) et Caddy doivent servir `.mjs` en `text/javascript`, sinon le navigateur refuse le module. Si ce n'est pas le cas, deux solutions :
-  - forcer l'en-tête (`setHeaders` dans `express.static`, ou en-tête Caddy) ;
-  - produire des `.js` dans le script de build et adapter `workerSrc`.
-- **[Caddyfile](Caddyfile)** (si toujours utilisé) : `/vendor` est actuellement proxifié vers Express, ce qui fonctionne. Pour l'aligner sur `/javascripts`, ajouter `/vendor` à `except` avec un `Cache-Control` long.
+- **Type MIME des `.mjs`** : Express (selon la version de `send` / `mime`) et Caddy doivent servir `.mjs` en `text/javascript`, sinon le navigateur refuse le module. Vérifié : Express le fait, mais **Caddy 1 (1.0.3) envoie les `.mjs` en `text/plain`**, or il sert lui-même `/javascripts`. Nos deux modules sont donc compilés en `build.js`, et le Caddyfile n'a pas besoin de changer.
+- **[Caddyfile](Caddyfile)** (si toujours utilisé) : `/vendor` est actuellement proxifié vers Express, ce qui fonctionne. Pour l'aligner sur `/javascripts`, ajouter `/vendor` à `except` avec un `Cache-Control` long, **et** `mime .mjs text/javascript`, sans quoi pdf.js ne se charge plus.
 - Le build (`npm run build`) doit être lancé **avant** `docker build`, comme aujourd'hui pour les fichiers minifiés.
 
 ---
@@ -541,7 +539,7 @@ Dans ce dépôt-ci, il faut aussi remplacer les liens vers l'ancien site (§5.4)
 
 - Les envois sont réservés aux administrateurs authentifiés (`policies/auth.js`), avec contrôle du type et de la taille des fichiers (§4.1).
 - Les champs texte sont affichés avec `<%= %>` (échappés), jamais `<%- %>`. Seules les `metas` HTML restent rendues brutes, comme aujourd'hui.
-- pdf.js est configuré avec `isEvalSupported: false` et maintenu à jour (version exacte, mise à jour volontaire).
+- pdf.js est maintenu à jour (version exacte, mise à jour volontaire). L'option `isEvalSupported` n'existe plus en version 6, qui n'évalue plus de code.
 - Les chemins de fichiers sont toujours dérivés des noms stockés (`path.basename`), jamais des paramètres d'URL.
 - Accessibilité : `aria-label` sur les boutons de la visionneuse, `alt` sur les visuels (titre du livre ou du document), et navigation au clavier dans la barre d'outils.
 - Le passage à Node 26 LTS (phase 0a) remet le serveur sur une version qui reçoit des correctifs de sécurité.
@@ -585,45 +583,48 @@ Dans ce dépôt-ci, il faut aussi remplacer les liens vers l'ancien site (§5.4)
 - **Critère de fin** : toutes les pages fonctionnent sans erreur dans la console, le rendu CSS est identique, et le rechargement automatique marche en dev.
 
 ### Phase 1 : socle pdf.js
-- [ ] Ajouter `pdfjs-dist` (version exacte) et l'étape de copie versionnée (§7.4).
-- [ ] Ajouter les entrées ESM, le plugin `pdfjs-vendor` et un module de test (§7.5).
-- [ ] Vérifier le type MIME `.mjs` en local et derrière Caddy.
+- [x] Ajouter `pdfjs-dist` (version exacte) et l'étape de copie versionnée (§7.4).
+- [x] Ajouter les entrées ESM, le plugin `pdfjs-vendor` et un module de test (§7.5).
+- [x] Vérifier le type MIME `.mjs` en local et derrière Caddy.
 - **Critère de fin** : une page de test rend un PDF local sans aucune requête vers un CDN (à contrôler dans l'onglet réseau).
 
 ### Phase 2 : back-end Documents
-- [ ] Créer les dossiers `documents/` (et les ignorer dans git), le store `app.documents` et le montage statique `/fichiers/documents`.
-- [ ] Écrire `routes/documents-api.js` (CRUD, filtres, limite de taille, unicité de l'id, champs `listed` et `downloadable`).
-- [ ] Ajouter les routes `/documents/`, `/documents/:id/` et `/documents/:id/telecharger`.
+- [x] Créer les dossiers `documents/` (et les ignorer dans git), le store `app.documents` et le montage statique `/fichiers/documents`.
+- [x] Écrire `routes/documents-api.js` (CRUD, filtres, limite de taille, unicité de l'id, champs `listed` et `downloadable`).
+- [x] Ajouter les routes `/documents/`, `/documents/:id/` et `/documents/:id/telecharger`.
 
 ### Phase 3 : admin Documents
-- [ ] Créer les écrans liste, publication et modification, le module `pdf-cover` et le service `pdfFirstPage` (vignette et nombre de pages).
-- [ ] Ajouter les boutons sur l'accueil de l'admin et la meta `documents`.
+- [x] Créer les écrans liste, publication et modification, le module `pdf-cover` et le service `pdfFirstPage` (vignette et nombre de pages).
+- [x] Ajouter les boutons sur l'accueil de l'admin et la meta `documents`.
 
 ### Phase 4 : pages publiques Documents
-- [ ] Liste avec recherche et filtre par catégorie, et redirection `#livre=`.
-- [ ] Visionneuse : barre d'outils, repli de téléchargement, meta OG.
-- [ ] Entrée esbuild `documents`, module `document-viewer/index.mjs` et styles dans `index-styles.css`.
+- [x] Liste avec recherche et filtre par catégorie, et redirection `#livre=`.
+- [x] Visionneuse : barre d'outils, repli de téléchargement, meta OG.
+- [x] Entrée esbuild `documents`, module `document-viewer/index.mjs` et styles dans `index-styles.css`.
 - **Critère de fin** : consultation et téléchargement OK sur ordinateur et mobile ; un gros livre s'affiche progressivement (requêtes Range).
 
 ### Phase 5 : back-end et admin Livres
-- [ ] Créer les dossiers `books/`, le store `app.books`, le montage `/fichiers/livres` et `routes/books-api.js`.
-- [ ] Créer les écrans admin des livres, avec les quatre sources de page de garde (§8).
-- [ ] Délier les livres à la suppression d'un document.
+- [x] Créer les dossiers `books/`, le store `app.books`, le montage `/fichiers/livres` et `routes/books-api.js`.
+- [x] Créer les écrans admin des livres, avec les quatre sources de page de garde (§8).
+- [x] Délier les livres à la suppression d'un document.
 
 ### Phase 6 : refonte de `/livres/`
-- [ ] Grille de livres (visuel par priorité, titre en dessous, description, bouton « Lire en ligne »).
-- [ ] Points de vente conservés, `livres.png` retirée (repli si aucun livre).
+- [x] Grille de livres (visuel par priorité, titre en dessous, description, bouton « Lire en ligne »).
+- [x] Points de vente conservés, `livres.png` retirée (repli si aucun livre).
 
 ### Phase 7 : intégration au site
-- [ ] Navigation, liens de `index.ejs`, pied de page, sitemap, statistiques.
+- [x] Navigation, liens de `index.ejs`, pied de page, sitemap, statistiques.
 
 ### Phase 8 : reprise de l'ancien site et mise en production (§9)
-- [ ] Écrire `scripts/import-reader.mjs` et le tester en local sur un clone de `decouverto-reader` : d'abord `--dry-run`, puis l'import réel, puis une relance qui ne doit rien changer.
-- [ ] Générer les vignettes manquantes dans l'admin, et compléter les descriptions et les titres.
-- [ ] Créer les livres et les lier (Dabo → `balade-histoire-dabo`).
-- [ ] Réécrire `metas.books` et mettre à jour `header_second_line_btn_link`.
-- [ ] En production : persistance de `documents/` et `books/`, ajout de ces dossiers à `save-windows.ps1`, puis import (§9.3).
-- [ ] Dans `decouverto-reader` : page de redirection, `404.html`, suppression des PDF et de l'ancien pdf.js, puis archivage (§9.4).
+- [x] Écrire `scripts/import-reader.mjs` et le tester en local sur un clone de `decouverto-reader` : d'abord `--dry-run`, puis l'import réel, puis une relance qui ne doit rien changer.
+- [x] Générer les vignettes manquantes dans l'admin.
+- [ ] Compléter les descriptions des documents, et retoucher les titres si besoin.
+- [x] Créer les livres et les lier (Dabo → `balade-histoire-dabo`). La conférence `conference-livre-lieux-religieux` n'est pas liée au livre sur les lieux religieux : « Lire en ligne » ouvrirait la présentation, pas le livre.
+- [x] Réécrire `metas.books` et mettre à jour `header_second_line_btn_link`.
+- [x] Persistance de `documents/` et `books/` (`docker-compose.yml`), ajout de ces dossiers à `save-windows.ps1`.
+- [ ] En production : déployer, puis copier `documents/` et `books/` depuis le poste local, serveur arrêté. Ils contiennent déjà l'import, les vignettes et les livres.
+- [x] Préparer et tester les fichiers de redirection de `decouverto-reader` (dans `tmp/decouverto-reader-redirection/`).
+- [ ] **Une fois le nouveau site en ligne** : remplacer tout le contenu de `decouverto-reader` par ces fichiers, ce qui supprime les PDF et l'ancien pdf.js, puis archiver le dépôt (§9.4).
 - **Critère de fin** : chaque ancien lien (`#livre=`, `#doc=`, lien direct vers un PDF) mène à la bonne page du nouveau site.
 
 ---
@@ -636,6 +637,8 @@ Dans ce dépôt-ci, il faut aussi remplacer les liens vers l'ancien site (§5.4)
 
 - **2026-12-22 — Téléchargement des documents repris : autorisé.** Les 10 documents de l'ancien site sont importés avec `downloadable: true`, alors que l'ancien site était conçu pour empêcher le téléchargement (§9.1). Les nouveaux documents ont aussi `true` par défaut, comme le prévoit la demande initiale. L'admin peut désactiver le téléchargement document par document.
 - **2026-12-22 — Accès à MongoDB : pas d'obligation de garder waterline.** On peut remplacer `waterline`, `sails-mongo` et `connect-mongodb-session` (pilote `mongodb` 2.2) à deux conditions. D'abord, la base et sa structure sont créées au premier démarrage seulement. Ensuite, tout fonctionne avec les données du dump. Le plan les remplace directement par le pilote `mongodb` et `connect-mongo` (§7.1).
+
+- **2026-12-22 — Recommandations appliquées, à corriger si besoin** : bundles en ES2017, PDF limités à 100 Mo, livres dans l'ordre d'ajout, pas de badge de statut, descriptions en texte brut, trois catégories. Le `timeouts 2m` de Caddy peut couper l'envoi d'un gros PDF sur une connexion lente.
 
 ### Questions ouvertes
 
@@ -663,9 +666,9 @@ Dans ce dépôt-ci, il faut aussi remplacer les liens vers l'ancien site (§5.4)
 | [package-lock.json](package-lock.json) | régénéré (npm de Node 26) |
 | [gulpfile.js](gulpfile.js) | supprimé |
 | `scripts/build.mjs` | nouveau (esbuild, Lightning CSS, HTML, copie de pdf.js, entrées ESM, mode watch) |
-| [.gitignore](.gitignore) | + `documents/*`, `books/*`, `public/vendor/`, tous les `build.js` et `build.mjs` (retirer `chansons/build.js` de git) ; `tmp/` à la place de `tmp/decouverto-mongo.gz` |
-| [.dockerignore](.dockerignore) | + `tmp`, `.env` |
-| [docker-compose.yml](docker-compose.yml) | + montage de `.env`, qui n'est plus dans l'image |
+| [.gitignore](.gitignore) | + `documents/*`, `books/*`, `public/vendor/`, tous les `build.js` (retirer `chansons/build.js` de git) ; `tmp/` à la place de `tmp/decouverto-mongo.gz` |
+| [.dockerignore](.dockerignore) | + `tmp`, `.env`, `documents`, `books` |
+| [docker-compose.yml](docker-compose.yml) | + montage de `.env`, qui n'est plus dans l'image, et de `documents/` et `books/` |
 | [libs/get-all-first-points.js](libs/get-all-first-points.js) | 20 requêtes à la fois au lieu de toutes ; − `then-request` |
 | `tmp/decouverto-mongo.gz` | dump MongoDB de test (§7.1), jamais versionné ni copié dans l'image |
 | `scripts/import-reader.mjs` | nouveau : import ponctuel des documents de l'ancien site (§9.3) |
@@ -676,21 +679,24 @@ Dans ce dépôt-ci, il faut aussi remplacer les liens vers l'ancien site (§5.4)
 | [routes/admin.js](routes/admin.js), [routes/users-api.js](routes/users-api.js), [routes/force-tasks-api.js](routes/force-tasks-api.js), [policies/auth.js](policies/auth.js) | appels à `libs/db.js` au lieu de `app.models.users` |
 | [bin/decouverto-website](bin/decouverto-website) | `db.connect()` au lieu de `waterline.initialize` ; + stores `documents` / `books`, création des dossiers, meta `documents`, statistiques |
 | [app.js](app.js) | sessions via `connect-mongo`, passport via `libs/db.js` ; + montages statiques `/fichiers/*`, + `/api/documents`, `/api/books` |
+| `libs/uploads.js` | nouveau : réception et contrôle des fichiers, communs aux deux API |
 | `routes/documents-api.js` | nouveau |
 | `routes/books-api.js` | nouveau |
 | [routes/index.js](routes/index.js) | + `/documents/`, `/documents/:id/`, `/documents/:id/telecharger`, jointure dans `/livres/`, sitemap |
+| `views/includes/icons.ejs` | nouveau : icônes de document et de livre |
 | `views/documents.ejs` | nouveau |
 | `views/document.ejs` | nouveau (visionneuse) |
 | [views/books.ejs](views/books.ejs) | refonte |
 | [views/includes/nav.ejs](views/includes/nav.ejs), [views/index.ejs](views/index.ejs), [views/includes/footer.ejs](views/includes/footer.ejs) | liens Documents |
-| [views/admin.ejs](views/admin.ejs) | + `<script type="module">` vers `pdf-cover/build.mjs` |
+| [views/admin.ejs](views/admin.ejs) | + `<script type="module">` vers `pdf-cover/build.js` |
 | `public/javascripts/documents/index.js` | nouveau (bundle classique esbuild) |
 | `public/javascripts/document-viewer/index.mjs` | nouveau (entrée ESM esbuild) |
 | `public/javascripts/pdf-cover/index.mjs` | nouveau (entrée ESM esbuild, admin) |
-| `public/javascripts/admin/services/pdf-first-page.js` | nouveau |
+| `public/javascripts/shared/pdfjs.mjs` | nouveau : adresses des fichiers de pdf.js |
+| `public/javascripts/admin/services/{pdf-first-page,cover-picker,slug,show-upload-error}.js` | nouveaux (4) |
 | `public/javascripts/admin/controllers/{list,publish,edit}-{document,book}.js` | nouveaux (6) |
-| `public/views/{list,publish,edit}-{document,book}.html` | nouvelles (6) |
-| [public/javascripts/admin/index.js](public/javascripts/admin/index.js) | + 6 routes, 6 contrôleurs, 1 service |
+| `public/views/{list,publish,edit}-{document,book}.html` | nouvelles (6), + `cover-picker.html` |
+| [public/javascripts/admin/index.js](public/javascripts/admin/index.js) | + 6 routes, 6 contrôleurs, 4 services |
 | [public/javascripts/admin/controllers/metas.js](public/javascripts/admin/controllers/metas.js) | + meta `documents` |
 | [public/views/home.html](public/views/home.html) | + 4 boutons |
 | `public/data/document-categories.json` | nouveau |

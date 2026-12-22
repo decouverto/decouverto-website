@@ -67,6 +67,30 @@ app.config(['$routeProvider', function ($routeProvider) {
             templateUrl: '/views/publish-song.html',
             controller: 'PublishSongCtrl'
         })
+        .when('/list-documents/', {
+            templateUrl: '/views/list-documents.html',
+            controller: 'ListDocumentsCtrl'
+        })
+        .when('/publish-document/', {
+            templateUrl: '/views/publish-document.html',
+            controller: 'PublishDocumentCtrl'
+        })
+        .when('/edit-document/:id', {
+            templateUrl: '/views/edit-document.html',
+            controller: 'EditDocumentCtrl'
+        })
+        .when('/list-books/', {
+            templateUrl: '/views/list-books.html',
+            controller: 'ListBooksCtrl'
+        })
+        .when('/publish-book/', {
+            templateUrl: '/views/publish-book.html',
+            controller: 'PublishBookCtrl'
+        })
+        .when('/edit-book/:id', {
+            templateUrl: '/views/edit-book.html',
+            controller: 'EditBookCtrl'
+        })
         .otherwise({
             redirectTo: '/'
         });
@@ -79,6 +103,10 @@ app.run(['$rootScope', '$location', 'notie', function ($rootScope, $location, no
         $location.path(path);
     }
 }]);
+app.factory('pdfFirstPage', require('./services/pdf-first-page.js'));
+app.factory('coverPicker', require('./services/cover-picker.js'));
+app.factory('slug', require('./services/slug.js'));
+app.factory('showUploadError', require('./services/show-upload-error.js'));
 app.controller('HomeCtrl', require('./controllers/home.js'));
 app.controller('PublishCtrl', require('./controllers/publish.js'));
 app.controller('ListWalksCtrl', require('./controllers/list-walks.js'));
@@ -92,3 +120,9 @@ app.controller('ChangeZipCtrl', require('./controllers/change-zip.js'));
 app.controller('ListSongsCtrl', require('./controllers/list-songs.js'));
 app.controller('EditSongCtrl', require('./controllers/edit-song.js'));
 app.controller('PublishSongCtrl', require('./controllers/publish-song.js'));
+app.controller('ListDocumentsCtrl', require('./controllers/list-documents.js'));
+app.controller('PublishDocumentCtrl', require('./controllers/publish-document.js'));
+app.controller('EditDocumentCtrl', require('./controllers/edit-document.js'));
+app.controller('ListBooksCtrl', require('./controllers/list-books.js'));
+app.controller('PublishBookCtrl', require('./controllers/publish-book.js'));
+app.controller('EditBookCtrl', require('./controllers/edit-book.js'));

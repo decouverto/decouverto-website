@@ -12,6 +12,7 @@ var debug = require('debug')('decouverto-website:server');
 var http = require('http');
 
 var schedule = require('node-schedule');
+var fs = require('fs-extra');
 
 /**
  * Get port from environment and store in Express.
@@ -36,6 +37,10 @@ var db = require('../libs/db');
 db.connect().then(function () {
   app.walks = require('json-store-list')(path.resolve(__dirname, '../walks/index.json'));
   app.songs = require('json-store-list')(path.resolve(__dirname, '../songs/index.json'));
+  fs.ensureDirSync(path.resolve(__dirname, '../documents'));
+  fs.ensureDirSync(path.resolve(__dirname, '../books'));
+  app.documents = require('json-store-list')(path.resolve(__dirname, '../documents/index.json'));
+  app.books = require('json-store-list')(path.resolve(__dirname, '../books/index.json'));
   app.shops = require('json-store-list')(path.resolve(__dirname, '../shops.json'));
   app.stats = require('json-store-stats')(path.resolve(__dirname, '../stats.json'));
   app.highlights = require('json-store-list')(path.resolve(__dirname, '../highlights.json'));
@@ -43,7 +48,8 @@ db.connect().then(function () {
     short_desc: '',
     books: '',
     long_desc: '',
-    app_doc: ''
+    app_doc: '',
+    documents: ''
   }, path.resolve(__dirname, '../metas.json'));
   app.generateStats = function () {
     var walks = app.walks.getAll();
@@ -81,6 +87,27 @@ db.connect().then(function () {
         app: null
       });
     }
+    if (stats.hasOwnProperty('documents')) {
+      generated.push({
+        id: 'documents',
+        title: 'Documents',
+        web: stats['documents'],
+        app: null
+      });
+    }
+    app.documents.getAll().forEach(function (doc) {
+      generated.push({
+        id: doc.id + '-doc',
+        title: doc.title + ' (consultations)',
+        web: stats[doc.id + '-doc'] || 0,
+        app: null
+      }, {
+        id: doc.id + '-dl',
+        title: doc.title + ' (téléchargements)',
+        web: stats[doc.id + '-dl'] || 0,
+        app: null
+      });
+    });
     walks.forEach(function (el) {
       var countApp = 0, countWeb = 0;
       if (stats.hasOwnProperty(el.id)) {

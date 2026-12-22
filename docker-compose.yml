@@ -30,6 +30,9 @@ services:
     volumes:
       # Not in the image (.dockerignore): mail settings, see README.md
       - ./.env:/usr/src/app/.env:ro
+      # Sent from the admin: they must outlive the container
+      - ./documents:/usr/src/app/documents
+      - ./books:/usr/src/app/books
     depends_on:
       mongo:
         condition: service_healthy

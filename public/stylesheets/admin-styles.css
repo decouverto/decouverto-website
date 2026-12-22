@@ -364,3 +364,26 @@ td a {
 .icon-upload:before {
     content: '\e807';
 }
+.full-width {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.5rem;
+    font: inherit;
+}
+
+.cover-preview {
+    display: block;
+    width: 100%;
+    max-width: 200px;
+    margin: 10px 0;
+    border: 1px solid #ddd;
+}
+
+.cover-thumbnail {
+    width: 60px;
+}
+
+.text-action {
+    margin-left: 8px;
+    text-decoration: underline;
+}

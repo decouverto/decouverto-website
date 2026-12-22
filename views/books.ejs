@@ -23,10 +23,38 @@
 </head>
 
 <body>
+    <%- include('includes/icons'); %>
     <%- include('includes/nav', {activePage: 'livres' }); %>
-        <section class="content">
-            <img src="/images/livres.png" alt="Couvertures des livres" class="book-preview">
+        <section class="content content-wide">
+            <% if (books.length === 0) { %>
+                <img src="/images/livres.png" alt="Couvertures des livres" class="book-preview">
+            <% } %>
             <%- metas.books %>
+            <% if (books.length > 0) { %>
+                <div class="media-cards">
+                    <% books.forEach(function (book) { %>
+                        <article class="media-card" id="<%= book.id %>">
+                            <div class="media-card__visual">
+                                <% if (book.cover) { %>
+                                    <img src="<%= book.cover %>" alt="Page de garde : <%= book.title %>" loading="lazy">
+                                <% } else { %>
+                                    <svg class="media-card__icon" aria-hidden="true"><use href="#book-icon" /></svg>
+                                <% } %>
+                            </div>
+                            <h3 class="media-card__title"><%= book.title %></h3>
+                            <% if (book.description) { %>
+                                <p class="media-card__description"><%= book.description %></p>
+                            <% } %>
+                            <% if (book.document) { %>
+                                <div class="media-card__actions">
+                                    <a class="action-btn action-btn-main media-card__link" href="/documents/<%= book.document.id %>/"
+                                        aria-label="Lire en ligne : <%= book.title %>">Lire en ligne</a>
+                                </div>
+                            <% } %>
+                        </article>
+                    <% }); %>
+                </div>
+            <% } %>
                 <h3>Points de vente</h3>
                 <% for(var i=0; i<shops.length; i++) {%>
                     <div class="card shops" id="<%= shops[i].id %>">

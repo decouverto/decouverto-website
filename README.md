@@ -68,6 +68,8 @@ Without Docker: `npm install`, then `npm run build`. Add `-- --only=<name>` to b
 
 While editing, `npm run code` restarts the server, rebuilds and reloads the browser on each change, on port 3000.
 
+The `documents/` and `books/` folders hold what is sent from the admin (PDF files, thumbnails, covers and their `index.json`). They are not in git: back them up and keep them between deployments, like `walks/` and `songs/`.
+
 Run command in container:
 ```
 sudo docker exec -it decouverto-website-website-1 sh -c "[your command]"

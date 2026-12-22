@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <title>Découverto | Documents</title>
+    <link rel="stylesheet" href="/stylesheets/index-styles.min.css" />
+    <link rel="manifest" href="/manifest.json">
+    <link href="/favicon.ico" rel="shortcut icon" type="image/x-icon">
+    <meta name="theme-color" content="#dc3133">
+    <meta name="msapplication-navbutton-color" content="#dc3133">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="utf-8">
+    <meta name="description" itemprop="description" content="<%= metas.short_desc %>">
+    <meta itemprop="name" content="Découverto | Documents">
+    <meta name="image" itemprop="image" content="https://decouverto.fr/icons/512.png">
+    <meta name="og:title" content="Découverto | Documents">
+    <meta name="og:description" content="<%= metas.short_desc %>">
+    <meta name="og:image" content="https://decouverto.fr/icons/512.png">
+    <meta name="og:url" content="https://decouverto.fr/documents/">
+    <meta name="og:site_name" content="Découverto">
+    <meta name="og:locale" content="fr_FR">
+    <meta name="fb:admins" content="1803338833217763">
+    <meta name="og:type" content="website">
+</head>
+
+<body>
+    <%- include('includes/icons'); %>
+    <%- include('includes/nav', {activePage: 'documents' }); %>
+        <section class="content content-wide">
+            <h2>Nos Documents</h2>
+            <div class="documents-intro"><%- metas.documents %></div>
+            <% if (documents.length > 0) { %>
+                <div class="chansons-search">
+                    <input id="documents-search-input" class="chansons-search__input" type="search"
+                        placeholder="Rechercher : titre, description…" aria-label="Rechercher un document"
+                        autocomplete="off" />
+                </div>
+                <div class="chips" role="group" aria-label="Filtrer par catégorie">
+                    <button type="button" class="chip" data-category="" aria-pressed="true">Tous</button>
+                    <% categories.forEach(function (category) { %>
+                        <button type="button" class="chip" data-category="<%= category.slug %>"
+                            aria-pressed="false"><%= category.filter %></button>
+                    <% }); %>
+                </div>
+                <div class="media-cards" id="documents-cards">
+                    <% documents.forEach(function (doc) { %>
+                        <article class="media-card" id="<%= doc.id %>" data-category="<%= doc.category %>">
+                            <div class="media-card__visual">
+                                <% if (doc.thumbnail) { %>
+                                    <img src="/fichiers/documents/<%= doc.thumbnail %>" alt="<%= doc.title %>" loading="lazy">
+                                <% } else { %>
+                                    <svg class="media-card__icon" aria-hidden="true"><use href="#document-icon" /></svg>
+                                <% } %>
+                            </div>
+                            <h3 class="media-card__title"><%= doc.title %></h3>
+                            <p><span class="badge"><%= getCategoryTitle(doc) %></span></p>
+                            <% if (doc.description) { %>
+                                <p class="media-card__description"><%= doc.description %></p>
+                            <% } %>
+                            <p class="media-card__details"><%= describeFile(doc) %></p>
+                            <div class="media-card__actions">
+                                <a class="action-btn action-btn-main media-card__link" href="/documents/<%= doc.id %>/"
+                                    aria-label="Consulter en ligne : <%= doc.title %>">Consulter en ligne</a>
+                                <% if (doc.downloadable) { %>
+                                    <a class="action-btn" href="/documents/<%= doc.id %>/telecharger"
+                                        aria-label="Télécharger : <%= doc.title %>">Télécharger</a>
+                                <% } %>
+                            </div>
+                        </article>
+                    <% }); %>
+                </div>
+                <p id="documents-no-result" class="no-result" role="status" hidden>Aucun document ne correspond à votre recherche.</p>
+            <% } else { %>
+                <p class="no-result">Les documents de l'association seront bientôt disponibles.</p>
+            <% } %>
+        </section>
+        <%- include('includes/footer'); %>
+            <script type="text/javascript" src="/javascripts/nav/build.js"></script>
+            <script type="text/javascript" src="/javascripts/documents/build.js"></script>
+</body>
+
+</html>

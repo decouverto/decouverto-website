@@ -1,0 +1,23 @@
+<a class="btn previous" ng-click="$goTo('/')"><b>‹</b> Retour</a>
+<h2>Ajouter un livre</h2>
+<form name="formBook">
+    <h4>Titre</h4>
+    <input type="text" ng-model="book.title" ng-change="updateId()" required>
+    <h4>Identifiant</h4>
+    <p class="note">Il sert d'adresse au livre et ne pourra plus être modifié : /livres/#{{book.id}}</p>
+    <input type="text" ng-model="book.id" ng-pattern="/^[a-z0-9]+(-[a-z0-9]+)*$/" ng-model-options="{ allowInvalid: true }" maxlength="100" required>
+    <p class="warning" ng-show="book.id && formBook.$error.pattern">L'identifiant ne peut contenir que des lettres minuscules, des chiffres et des tirets.</p>
+    <h4>Description</h4>
+    <textarea ng-model="book.description" rows="4" class="full-width"></textarea>
+    <h4>Document lié</h4>
+    <p class="note">La page des livres propose alors de le lire en ligne.</p>
+    <select ng-model="book.document_id" ng-options="doc.id as doc.title for doc in documents" ng-change="changeDocument()">
+        <option value="">Aucun</option>
+    </select>
+    <h4>Page de garde</h4>
+    <div ng-include="'/views/cover-picker.html'"></div>
+    <input type="submit" class="btn btn-submit" value="Valider"
+        ng-class="{'btn-disabled':formBook.$invalid || cover.loading}"
+        ng-disabled="formBook.$invalid || cover.loading" ng-hide="progress" ng-click="upload()">
+    <p ng-show="progress" class="progress-percentage">Progression: {{progress}} %</p>
+</form>
