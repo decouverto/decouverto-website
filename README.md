@@ -60,6 +60,14 @@ Run docker container
 sudo docker compose -f docker-compose-dev.yml up
 ```
 
+Build the scripts and stylesheets (generated files, not in git: the site has no style without them):
+```
+sudo docker exec -it decouverto-website-website-1 sh -c "npm run build"
+```
+Without Docker: `npm install`, then `npm run build`. Add `-- --only=<name>` to build a single target (`index`, `admin`, `css`...).
+
+While editing, `npm run code` restarts the server, rebuilds and reloads the browser on each change, on port 3000.
+
 Run command in container:
 ```
 sudo docker exec -it decouverto-website-website-1 sh -c "[your command]"

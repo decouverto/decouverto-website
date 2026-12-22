@@ -1,6 +1,6 @@
 # Plan d'implémentation : onglet « Documents » et refonte de la page « Livres »
 
-> Statut : **phase 0a codée** (reste l'installation de Node 26 sur les postes et la recette avec les vrais mots de passe, §11) ; les autres phases ne sont pas commencées. Ce document sert de feuille de route pour une implémentation future.
+> Statut : **phases 0a et 0b codées** (reste, pour la 0a, l'installation de Node 26 sur les postes et la recette avec les vrais mots de passe, §11) ; les autres phases ne sont pas commencées. Ce document sert de feuille de route pour une implémentation future.
 > Rédigé le 2026-12-21. Mis à jour le même jour : ajout des phases préalables 0a (mise à jour de Node.js) et 0b (passage de Gulp à esbuild).
 > Mis à jour le 2026-12-22 : base MongoDB de test `tmp/decouverto-mongo.gz` et remplacement de waterline (§7.1), reprise des données de l'ancien site `decouverto-reader` (§9).
 
@@ -575,13 +575,13 @@ Dans ce dépôt-ci, il faut aussi remplacer les liens vers l'ancien site (§5.4)
 - **Critère de fin** : le site et l'admin fonctionnent sous Node 26, en dev (Docker) comme en production, sans erreur au démarrage. Le contrat fonctionnel de la base est respecté.
 
 ### Phase 0b : passage de Gulp à esbuild + Lightning CSS (§7.2)
-- [ ] Écrire `scripts/build.mjs` : bundles classiques, CSS, HTML, et modes `build` / `--watch` / `--only`.
-- [ ] Mettre à jour les scripts npm et les dépendances ; supprimer `gulpfile.js`.
-- [ ] Retirer de git les `build.js` générés et les ignorer.
-- [ ] Recette, page par page :
-  - [ ] accueil (carte), liste des randonnées, aperçu d'une randonnée (graphique de dénivelé), téléchargement GPX ;
-  - [ ] chansons (lecteur, recherche, mode aléatoire) et menu mobile ;
-  - [ ] admin : connexion, éditeur TinyMCE, envoi de fichiers, QR code.
+- [x] Écrire `scripts/build.mjs` : bundles classiques, CSS, HTML, et modes `build` / `--watch` / `--only`.
+- [x] Mettre à jour les scripts npm et les dépendances ; supprimer `gulpfile.js`.
+- [x] Retirer de git les `build.js` générés et les ignorer. **Au déploiement**, `git pull` supprime donc `public/javascripts/chansons/build.js` : lancer `npm install` puis `npm run build` juste après.
+- [x] Recette, page par page (sous Edge, comparée à la version Gulp) :
+  - [x] accueil (carte), liste des randonnées, aperçu d'une randonnée (graphique de dénivelé), téléchargement GPX ;
+  - [x] chansons (lecteur, recherche, mode aléatoire) et menu mobile ;
+  - [x] admin : connexion, éditeur TinyMCE, envoi de fichiers, QR code.
 - **Critère de fin** : toutes les pages fonctionnent sans erreur dans la console, le rendu CSS est identique, et le rechargement automatique marche en dev.
 
 ### Phase 1 : socle pdf.js

@@ -8,19 +8,21 @@
     "url": "git+https://github.com/decouverto/decouverto-website.git"
   },
   "private": true,
+  "browserslist": [
+    "last 2 versions",
+    "not dead"
+  ],
   "engines": {
     "node": ">=26"
   },
   "scripts": {
     "start": "node bin/decouverto-website",
-    "code": "nodemon  --ignore public/ --ignore node_modules/ --ignore build/ -e js bin/decouverto-website & gulp serve",
+    "code": "nodemon  --ignore public/ --ignore node_modules/ --ignore build/ -e js bin/decouverto-website & npm run serve",
     "code-docker": "sudo docker exec -it decouverto-website-website-1 sh -c 'npm run code'",
-    "code-client": "npm start & gulp serve",
+    "code-client": "npm start & npm run serve",
     "code-client-docker": "sudo docker exec -it decouverto-website-website-1 sh -c 'npm run code-client'",
-    "build": "gulp",
-    "build-js-index": "gulp js-index",
-    "serve": "gulp serve",
-    "build-gpx-download": "gulp js-gpx-download"
+    "build": "node scripts/build.mjs",
+    "serve": "node scripts/build.mjs --watch"
   },
   "author": "Cédric JUNG <cedced19@gmail.com>",
   "license": "MIT",
@@ -51,7 +53,6 @@
     "fs-extra": "^9.0.1",
     "get-clean-string": "^2.2.0",
     "gps-to-gpx": "^1.5.1",
-    "gulp-htmlmin": "^5.0.1",
     "helmet": "^3.11.0",
     "json-store-list": "0.0.2",
     "json-store-stats": "0.0.0",
@@ -77,18 +78,11 @@
     "utils-indexof": "^1.0.0"
   },
   "devDependencies": {
-    "browser-sync": "^2.24.6",
-    "browserify": "^13.3.0",
-    "gulp": "4.0.1",
-    "gulp-autoprefixer": "^5.0.0",
-    "gulp-cli": "^2.0.1",
-    "gulp-csso": "^3.0.1",
-    "gulp-rename": "^1.4.0",
-    "gulp-uglify": "^3.0.1",
-    "gulplog": "^1.0.0",
-    "nodemon": "^2.0.7",
-    "through": "^2.3.8",
-    "vinyl-buffer": "^1.0.1",
-    "vinyl-source-stream": "^2.0.0"
+    "browser-sync": "^3.0.4",
+    "browserslist": "^4.30.0",
+    "esbuild": "0.28.2",
+    "html-minifier-terser": "^7.2.0",
+    "lightningcss": "^1.33.0",
+    "nodemon": "^2.0.7"
   }
 }
