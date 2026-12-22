@@ -1,7 +1,6 @@
 // The files that pdf.js loads by itself, from the copy made by scripts/build.mjs
 export const workerSrc = __PDFJS_BASE__ + '/legacy/build/pdf.worker.min.mjs';
-export const viewerCss = __PDFJS_BASE__ + '/legacy/web/pdf_viewer.css';
-export const viewerImages = __PDFJS_BASE__ + '/legacy/web/images/';
+export const viewerUrl = __PDFJS_BASE__ + '/viewer/web/viewer.html';
 
 // Options for getDocument
 export const assets = {

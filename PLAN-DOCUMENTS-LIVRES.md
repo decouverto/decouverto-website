@@ -191,14 +191,14 @@ Contrôles :
 
 ### 5.2 `/documents/:id/` : visionneuse pdf.js (`views/document.ejs`)
 
-- En-tête : titre, description, bouton « Télécharger » (si `downloadable`) et lien « ← Tous les documents ».
-- **Barre d'outils** : page précédente / suivante, champ « page X / N », zoom − / +, « Ajuster à la largeur », plein écran (masqué si le navigateur ne le permet pas) et recherche dans le texte, via `PDFFindController`. La recherche ne trouve rien dans un PDF scanné sans texte, comme « Balades dans l'histoire de Dabo ».
-- **Zone de lecture** : `PDFViewer`, `EventBus` et `PDFLinkService` de `pdf_viewer.mjs`. Le conteneur doit être en `position: absolute`, ce que `PDFViewer` exige.
-- Échelle par défaut : `page-width` (adaptée au mobile).
+- En-tête : bouton « ← Tous les documents », boutons « Voir la fiche du livre » et « Télécharger » (si `downloadable`), titre, catégorie et description.
+- **Visionneuse : celle de Mozilla, complète** (la même que dans Firefox), dans une `<iframe>` qui prend toute la largeur de la fenêtre (décision du 2026-12-22, à la place d'une barre d'outils maison). Elle est en français et suit le thème clair ou sombre du navigateur. La recherche ne trouve rien dans un PDF scanné sans texte, comme « Balades dans l'histoire de Dabo ».
+- **Réglages**, dans `document-viewer/index.mjs`, sans modifier les fichiers de Mozilla : la page reçoit l'événement `webviewerloaded`, puis remplit `PDFViewerApplicationOptions`. « Ouvrir » est masqué. Si `downloadable` est faux, « Enregistrer » et « Imprimer » le sont aussi.
+- Échelle par défaut : « Zoom automatique », comme dans Firefox.
 - Options de `getDocument` : `disableStream` et `disableAutoFetch`, pour ne télécharger que les pages lues (environ 0,5 Mo sur 13,7 à l'ouverture), plus `cMapUrl`, `standardFontDataUrl`, `wasmUrl` et `iccUrl`, qui pointent vers `/vendor/pdfjs/<version>/...` (§7.5).
 - **Repli** : si le navigateur ne gère pas les modules ES (`<script nomodule>`), si pdf.js échoue, ou en `<noscript>`, afficher le message « Votre navigateur ne permet pas la lecture en ligne », avec le bouton de téléchargement si le document est téléchargeable.
 - Balises meta propres au document : `og:title`, `og:description`, et `og:image` = vignette.
-- JS : `public/javascripts/document-viewer/index.mjs`. C'est un **module ES** qui importe pdf.js. esbuild le compile au format ESM en `build.js` (§7.5), et la page le charge avec `<script type="module">`.
+- JS : `public/javascripts/document-viewer/index.mjs`. C'est un **module ES** qui ouvre et règle la visionneuse. esbuild le compile au format ESM en `build.js` (§7.5), et la page le charge avec `<script type="module">`.
 
 ### 5.3 `/livres/` : refonte (`views/books.ejs`)
 
@@ -408,7 +408,7 @@ La version est lue dans `node_modules/pdfjs-dist/package.json`. La mettre dans l
 |---|---|
 | `legacy/build/pdf.min.mjs` | Bibliothèque principale |
 | `legacy/build/pdf.worker.min.mjs` | Worker (`GlobalWorkerOptions.workerSrc`) |
-| `legacy/web/pdf_viewer.mjs`, `legacy/web/pdf_viewer.css`, `legacy/web/images/**` | Composants de visionneuse (`PDFViewer`, `EventBus`, `PDFLinkService`, `PDFFindController`) |
+| `vendor/pdfjs-viewer/` (dans git, hors du paquet npm) | Visionneuse complète de Mozilla, copiée dans `viewer/` avec sa propre bibliothèque `pdf.mjs`. Le build s'arrête si sa version n'est pas celle de `pdfjs-dist` |
 | `cmaps/**` | Polices CJK et encodages (`cMapUrl`) |
 | `standard_fonts/**` | Polices standard non embarquées (`standardFontDataUrl`) |
 | `wasm/**` | Décodeurs d'images (JBIG2, OpenJPEG…) (`wasmUrl`) |
@@ -434,7 +434,7 @@ Dans [.gitignore](.gitignore), ignorer `public/vendor/` ainsi que tous les `buil
 
 **Contenu d'un module**
 - `import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.min.mjs'`, puis `pdfjsLib.GlobalWorkerOptions.workerSrc`. Les adresses communes aux deux modules sont dans `public/javascripts/shared/pdfjs.mjs`.
-- Pour la visionneuse, les composants de `pdfjs-dist/legacy/web/pdf_viewer.mjs`. Ce fichier lit `globalThis.pdfjsLib` au moment où il se charge. En 6.5.438, `pdf.min.mjs` le remplit lui-même : il suffit de charger les deux dans l'ordre, avec des `import()` dynamiques, dont l'échec affiche le repli.
+- `pdf-cover` utilise directement la bibliothèque. `document-viewer` ne fait qu'ouvrir et régler la visionneuse de Mozilla dans l'`<iframe>`. Il ne faut **pas** charger `pdf_viewer.css` dans une page du site : elle contient `:root { color-scheme: light dark }`, qui rend toute la page noire dans un navigateur au thème sombre.
 - Un traitement d'erreur : tout échec (chargement ou `getDocument`) affiche le repli de téléchargement (§5.2).
 
 L'admin n'accède à pdf.js que par la fonction `window.decouvertoPdf.firstPage` (§6).
@@ -692,6 +692,7 @@ Dans ce dépôt-ci, il faut aussi remplacer les liens vers l'ancien site (§5.4)
 | `public/javascripts/documents/index.js` | nouveau (bundle classique esbuild) |
 | `public/javascripts/document-viewer/index.mjs` | nouveau (entrée ESM esbuild) |
 | `public/javascripts/pdf-cover/index.mjs` | nouveau (entrée ESM esbuild, admin) |
+| `vendor/pdfjs-viewer/` | nouveau : visionneuse de Mozilla, non modifiée (voir son `README.md`) |
 | `public/javascripts/shared/pdfjs.mjs` | nouveau : adresses des fichiers de pdf.js |
 | `public/javascripts/admin/services/{pdf-first-page,cover-picker,slug,show-upload-error}.js` | nouveaux (4) |
 | `public/javascripts/admin/controllers/{list,publish,edit}-{document,book}.js` | nouveaux (6) |

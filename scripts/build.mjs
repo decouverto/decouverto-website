@@ -28,20 +28,20 @@ const stylesheets = ['index-styles', 'admin-styles'];
 const cssTargets = browserslistToTargets(browserslist());
 
 // The version is in the path, so that a browser never mixes a cached library with a newer worker
-const pdfjsBase = '/vendor/pdfjs/' + require('pdfjs-dist/package.json').version;
+const pdfjsVersion = require('pdfjs-dist/package.json').version;
+const pdfjsBase = '/vendor/pdfjs/' + pdfjsVersion;
 const pdfjsFiles = [
     // The standard build needs browsers from 2026: "legacy" also runs on older ones
     'legacy/build/pdf.min.mjs',
     'legacy/build/pdf.worker.min.mjs',
-    'legacy/web/pdf_viewer.mjs',
-    'legacy/web/pdf_viewer.css',
-    'legacy/web/images',
     'cmaps',
     'standard_fonts',
     'wasm',
     'iccs',
     'LICENSE'
 ];
+// The viewer page of Mozilla, which is not in the package
+const pdfjsViewer = 'vendor/pdfjs-viewer';
 // "pdfjs-dist/..." stays an import, of the copy made by copyPdfjs
 const pdfjsVendor = {
     name: 'pdfjs-vendor',
@@ -84,6 +84,17 @@ function copyPdfjs() {
     fs.rmSync('public/vendor/pdfjs', { recursive: true, force: true });
     for (const file of pdfjsFiles) {
         fs.cpSync(`node_modules/pdfjs-dist/${file}`, `public${pdfjsBase}/${file}`, { recursive: true });
+    }
+
+    const viewer = `public${pdfjsBase}/viewer`;
+    fs.cpSync(pdfjsViewer, viewer, { recursive: true });
+    for (const file of ['build/pdf.mjs', 'web/viewer.mjs']) {
+        const script = fs.readFileSync(`${pdfjsViewer}/${file}`, 'utf8');
+        if (!script.includes(`"${pdfjsVersion}"`)) {
+            throw new Error(`${pdfjsViewer} is not made for pdfjs-dist ${pdfjsVersion}: see its README.md`);
+        }
+        // The source maps are not copied
+        fs.writeFileSync(`${viewer}/${file}`, script.replace(/^\/\/# sourceMappingURL=.*$/m, ''));
     }
 }
 

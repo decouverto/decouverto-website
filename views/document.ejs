@@ -29,48 +29,20 @@
 <body>
     <%- include('includes/nav', {activePage: 'documents' }); %>
         <section class="content content-wide document-page">
-            <p><a href="/documents/">← Tous les documents</a></p>
-            <h2><%= document.title %></h2>
-            <% if (document.description) { %>
-                <p class="document-page__description"><%= document.description %></p>
-            <% } %>
-            <p class="media-card__details"><span class="badge"><%= categoryTitle %></span> <%= details %></p>
             <div class="document-page__actions">
-                <% if (document.downloadable) { %>
-                    <a class="action-btn" href="/documents/<%= document.id %>/telecharger">Télécharger</a>
-                <% } %>
+                <a class="action-btn" href="/documents/">← Tous les documents</a>
                 <% if (book) { %>
                     <a class="action-btn" href="/livres/#<%= book.id %>">Voir la fiche du livre</a>
                 <% } %>
+                <% if (document.downloadable) { %>
+                    <a class="action-btn action-btn-main" href="/documents/<%= document.id %>/telecharger">Télécharger</a>
+                <% } %>
             </div>
-
-            <div id="document-viewer" class="viewer" data-file="/fichiers/documents/<%= document.file %>" hidden>
-                <div class="viewer__toolbar" role="group" aria-label="Commandes de lecture">
-                    <div class="viewer__group">
-                        <button type="button" data-action="previous" aria-label="Page précédente" title="Page précédente">‹</button>
-                        <label>Page <input type="number" data-role="page" min="1" value="1"> / <span data-role="pages">…</span></label>
-                        <button type="button" data-action="next" aria-label="Page suivante" title="Page suivante">›</button>
-                    </div>
-                    <div class="viewer__group">
-                        <button type="button" data-action="zoom-out" aria-label="Réduire" title="Réduire">−</button>
-                        <button type="button" data-action="zoom-in" aria-label="Agrandir" title="Agrandir">+</button>
-                        <button type="button" data-action="fit">Ajuster à la largeur</button>
-                        <button type="button" data-action="fullscreen" aria-pressed="false" hidden>Plein écran</button>
-                    </div>
-                    <form class="viewer__group" data-role="search" role="search">
-                        <input type="search" data-role="query" placeholder="Rechercher un mot" aria-label="Rechercher dans le texte">
-                        <button type="button" data-action="previous-match" aria-label="Résultat précédent" title="Résultat précédent">↑</button>
-                        <button type="submit" aria-label="Résultat suivant" title="Résultat suivant">↓</button>
-                        <span data-role="matches" role="status"></span>
-                    </form>
-                </div>
-                <div class="viewer__stage">
-                    <p class="viewer__loading" data-role="loading" role="status">Chargement du document…</p>
-                    <div class="viewer__container" tabindex="0" aria-label="<%= document.title %>">
-                        <div class="pdfViewer"></div>
-                    </div>
-                </div>
-            </div>
+            <h2><%= document.title %></h2>
+            <p class="document-page__details"><span class="badge"><%= categoryTitle %></span> <%= details %></p>
+            <% if (document.description) { %>
+                <p class="document-page__description"><%= document.description %></p>
+            <% } %>
             <div id="document-fallback" class="card card-blue" hidden>
                 <p>Votre navigateur ne permet pas la lecture en ligne de ce document.</p>
                 <% if (document.downloadable) { %>
@@ -86,6 +58,9 @@
                 </div>
             </noscript>
         </section>
+        <iframe id="document-viewer" class="document-viewer" title="Lecture de : <%= document.title %>"
+            data-file="/fichiers/documents/<%= document.file %>" data-name="<%= document.id %>.pdf"
+            data-downloadable="<%= document.downloadable %>" allowfullscreen hidden></iframe>
         <%- include('includes/footer'); %>
             <script type="text/javascript" src="/javascripts/nav/build.js"></script>
             <script type="text/javascript">function showFallback() { document.getElementById('document-fallback').hidden = false; }</script>
