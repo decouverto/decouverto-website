@@ -9,6 +9,8 @@ module.exports = ['$scope', '$http', '$rootScope', 'notie', '$routeParams', '$lo
     });
 
     $http.get('/api/songs/' + $routeParams.id).success(function (data) {
+        // Songs published without a cover before it was fixed
+        if (data.cover === 'null') data.cover = null;
         $scope.song = data;
     }).error($rootScope.$error);
 

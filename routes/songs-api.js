@@ -6,6 +6,7 @@ var fs = require('fs-extra');
 var existsFile = require('exists-file');
 var multer = require('multer');
 var crypto = require('crypto');
+var readMusicCover = require('../libs/read-music-cover.js');
 
 // Multer storage configuration - save audio files with hash filename
 var storage = multer.diskStorage({
@@ -47,7 +48,7 @@ router.post('/', auth, upload.single('audio'), function (req, res, next) {
         title: req.body.title,
         description: req.body.description,
         audio: req.file.filename,
-        cover: req.body.cover || null
+        cover: readMusicCover(req.body.cover)
     };
 
     req.app.songs.post(songData, function (err) {
@@ -63,7 +64,7 @@ router.put('/:id', auth, function (req, res, next) {
         val.title = req.body.title;
         val.description = req.body.description;
         if (req.body.cover !== undefined) {
-            val.cover = req.body.cover || null;
+            val.cover = readMusicCover(req.body.cover);
         }
         req.app.songs.put('id', req.params.id, val, function (err) {
             if (err) return next(err);

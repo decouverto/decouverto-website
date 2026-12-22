@@ -81,6 +81,10 @@
                             </div>
                             <% if(songs[i].cover) { %>
                                 <img src="/music_cover/<%= songs[i].cover %>.webp" alt="<%= songs[i].title %>">
+                            <% } else { %>
+                                <div class="chansons-card-no-cover" aria-hidden="true">
+                                    <svg><use href="#music-note" /></svg>
+                                </div>
                             <% } %>
                         </div>
                         <% } %>

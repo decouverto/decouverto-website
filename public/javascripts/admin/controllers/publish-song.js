@@ -53,7 +53,8 @@ module.exports = ['$scope', '$http', '$rootScope', 'Upload', 'notie', '$location
                 title: $scope.title,
                 description: $scope.description,
                 audio: $scope.audio,
-                cover: $scope.cover || null
+                // A form sends null as the text "null"
+                cover: $scope.cover || ''
             }
         }).then(function () {
             notie.alert(1, 'La chanson a été sauvegardée.', 3);

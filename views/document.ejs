@@ -31,7 +31,7 @@
         <section class="document-page">
             <div class="document-page__header">
                 <div>
-                    <a class="action-btn" href="/documents/">← Tous les documents</a>
+                    <a class="action-btn" href="/documents/">← <span class="label-long">Tous les documents</span><span class="label-short">Documents</span></a>
                 </div>
                 <div class="document-page__title">
                     <h2><%= document.title %></h2>
@@ -42,7 +42,7 @@
                 </div>
                 <div class="document-page__actions">
                     <% if (book) { %>
-                        <a class="action-btn" href="/livres/#<%= book.id %>">Voir la fiche du livre</a>
+                        <a class="action-btn" href="/livres/#<%= book.id %>"><span class="label-long">Voir la fiche du livre</span><span class="label-short">Fiche du livre</span></a>
                     <% } %>
                     <% if (document.downloadable) { %>
                         <a class="action-btn action-btn-main" href="/documents/<%= document.id %>/telecharger">Télécharger</a>

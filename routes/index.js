@@ -4,6 +4,7 @@ var cache = require('../libs/template-cache.js');
 var existsFile = require('exists-file');
 var path = require('path');
 var cleanString = require('get-clean-string')('-', { '\'': '-' });
+var readMusicCover = require('../libs/read-music-cover.js');
 var documentCategories = require('../public/data/document-categories.json');
 
 function getListedDocuments(app) {
@@ -219,7 +220,11 @@ router.get('/documents/:id/telecharger', function (req, res, next) {
 /* GET chansons page */
 router.get('/chansons/', function (req, res, next) {
     res.locals.metas = req.app.metas.getAll();
-    res.locals.songs = req.app.songs.getAll();
+    // Editing one of two songs with the same id stored both as a list, inside the list of songs:
+    // without concat, these songs disappear and the buttons of the next ones play another song
+    res.locals.songs = [].concat.apply([], req.app.songs.getAll()).map(function (song) {
+        return Object.assign({}, song, { cover: readMusicCover(song.cover) });
+    });
     res.render('chansons');
     req.app.stats.add('chansons', function () { });
 });
