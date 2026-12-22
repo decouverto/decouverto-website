@@ -29,19 +29,14 @@ document.addEventListener('webviewerloaded', ({ detail: { source } }) => {
         // In a new tab
         externalLinkTarget: 2,
         localeProperties: { lang: 'fr' },
+        supportsDownloading: downloadable,
         supportsPrinting: downloadable
     });
 
     // Firefox does not have "Open" either: the page shows a single document
-    const hidden = ['secondaryOpenFile'];
-    if (!downloadable) hidden.push('downloadButton', 'secondaryDownload');
-    for (const id of hidden) source.document.getElementById(id).hidden = true;
+    source.document.getElementById('secondaryOpenFile').hidden = true;
 
-    app.initializedPromise.then(() => {
-        // Without it, Ctrl+S does nothing
-        if (!downloadable) app.downloadManager = null;
-        return app.open({ url: frame.dataset.file, originalUrl: frame.dataset.name });
-    }).catch(err => {
+    app.initializedPromise.then(() => app.open({ url: frame.dataset.file, originalUrl: frame.dataset.name })).catch(err => {
         console.error(err);
         showFallback();
     });
