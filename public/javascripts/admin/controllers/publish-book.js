@@ -1,4 +1,4 @@
-module.exports = ['$scope', '$http', '$rootScope', 'Upload', 'notie', '$location', 'coverPicker', 'slug', 'showUploadError', function ($scope, $http, $rootScope, Upload, notie, $location, coverPicker, slug, showUploadError) {
+module.exports = ['$scope', '$http', '$rootScope', '$window', 'Upload', 'notie', '$location', 'coverPicker', 'slug', 'showUploadError', function ($scope, $http, $rootScope, $window, Upload, notie, $location, coverPicker, slug, showUploadError) {
     $scope.progress = false;
     $scope.documents = [];
     $scope.book = { document_id: null };
@@ -11,9 +11,18 @@ module.exports = ['$scope', '$http', '$rootScope', 'Upload', 'notie', '$location
     coverPicker($scope, getDocument);
     $scope.cover.noneLabel = 'Aucune (vignette du document lié s\'il en a une, sinon logo de livre)';
 
-    $http.get('/api/documents').success(function (data) {
-        $scope.documents = data;
-    }).error($rootScope.$error);
+    function loadDocuments() {
+        $http.get('/api/documents').success(function (data) {
+            $scope.documents = data;
+        }).error($rootScope.$error);
+    }
+    loadDocuments();
+
+    // A document published in another tab is in the list when the user comes back
+    angular.element($window).on('focus', loadDocuments);
+    $scope.$on('$destroy', function () {
+        angular.element($window).off('focus', loadDocuments);
+    });
 
     // The id follows the title, until it is typed by hand
     var automaticId = '';

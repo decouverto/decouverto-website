@@ -11,6 +11,7 @@
     <textarea ng-model="book.description" rows="4" class="full-width"></textarea>
     <h4>Document lié</h4>
     <p class="note">La page des livres propose alors de le lire en ligne.</p>
+    <p class="note">Le document doit d'abord être ajouté au site. S'il n'est pas dans la liste, <a href="#/publish-document/" target="_blank">publiez-le dans un nouvel onglet</a>, puis revenez ici pour le choisir : votre saisie est conservée.</p>
     <select ng-model="book.document_id" ng-options="doc.id as doc.title for doc in documents" ng-change="changeDocument()">
         <option value="">Aucun</option>
     </select>
