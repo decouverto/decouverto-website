@@ -10,7 +10,6 @@
 # In Docker : 
 # node bin/decouverto-website
 
-version: '3'
 services:
   mongo:
     image: mongo:4.4
@@ -28,6 +27,9 @@ services:
     restart: unless-stopped
     ports:
       - 8000:8000
+    volumes:
+      # Not in the image (.dockerignore): mail settings, see README.md
+      - ./.env:/usr/src/app/.env:ro
     depends_on:
       mongo:
         condition: service_healthy

@@ -6,7 +6,7 @@ var cookieParser = require('cookie-parser');
 var serveIndex = require('serve-index');
 var compress = require('compression');
 var minifyTemplate = require('express-beautify').minify;
-var isDocker = require('./libs/is-docker.js');
+var db = require('./libs/db.js');
 
 var passport = require('passport');
 var hash = require('password-hash-and-salt');
@@ -14,7 +14,7 @@ var flash = require('connect-flash');
 var helmet = require('helmet');
 var session = require('express-session');
 
-var MongoDBStore = require('connect-mongodb-session')(session);
+var MongoStore = require('connect-mongo').MongoStore;
 var LocalStrategy = require('passport-local').Strategy;
 
 var app = express();
@@ -72,20 +72,17 @@ app.use('/', require('./routes/index'));
 app.use(flash());
 
 
-var mongoHost = 'localhost';
-if (isDocker()) {
-    mongoHost = 'mongo';
-}
-
 app.use(session({
     secret: 'website of the Découverto organization',
     name: 'decouverto-session',
     proxy: false,
     resave: true,
     saveUninitialized: true,
-    store: new MongoDBStore({
-        uri: 'mongodb://' + mongoHost + ':27017/decouverto',
-        collection: 'sessions'
+    // stringify: false keeps the format of the sessions already in the database
+    store: MongoStore.create({
+        clientPromise: db.connect(),
+        collectionName: 'sessions',
+        stringify: false
     })
 }));
 
@@ -108,13 +105,9 @@ passport.serializeUser(function (model, done) {
 });
 
 passport.deserializeUser(function (email, done) {
-    app.models.users.findOne({ email: email }, function (err, model) {
-        if (model != null) {
-            delete model.password;
-            return done(err, model);
-        }
-        done(err, false);
-    });
+    db.findByEmail(email).then(function (model) {
+        done(null, model ? { email: model.email } : false);
+    }, done);
 });
 
 // define local strategy
@@ -123,10 +116,13 @@ passport.use('local', new LocalStrategy({
     passwordField: 'password'
 }, function (email, password, done) {
     // search in database
-    app.models.users.findOne({ email: email }, function (err, model) {
-        if (err) { return done(err); }
+    db.findByEmail(email).then(function (model) {
         if (!model) {
             return done(null, false, { message: 'invalid-email' });
+        }
+        // a JSON body can hold something else than text, which the hash function rejects
+        if (typeof password !== 'string') {
+            return done(null, false, { message: 'invalid-password' });
         }
         // test password
         hash(password).verifyAgainst(model.password, function (err, verified) {
@@ -143,7 +139,7 @@ passport.use('local', new LocalStrategy({
                 });
             }
         });
-    });
+    }, done);
 }));
 
 // catch 404 and forward to error handler

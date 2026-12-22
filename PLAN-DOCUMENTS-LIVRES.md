@@ -1,6 +1,6 @@
 # Plan d'implémentation : onglet « Documents » et refonte de la page « Livres »
 
-> Statut : **planification, rien n'est codé**. Ce document sert de feuille de route pour une implémentation future.
+> Statut : **phase 0a codée** (reste l'installation de Node 26 sur les postes et la recette avec les vrais mots de passe, §11) ; les autres phases ne sont pas commencées. Ce document sert de feuille de route pour une implémentation future.
 > Rédigé le 2026-12-21. Mis à jour le même jour : ajout des phases préalables 0a (mise à jour de Node.js) et 0b (passage de Gulp à esbuild).
 > Mis à jour le 2026-12-22 : base MongoDB de test `tmp/decouverto-mongo.gz` et remplacement de waterline (§7.1), reprise des données de l'ancien site `decouverto-reader` (§9).
 
@@ -553,20 +553,24 @@ Dans ce dépôt-ci, il faut aussi remplacer les liens vers l'ancien site (§5.4)
 ## 11. Plan de livraison par phases
 
 ### Phase 0a : mise à jour de Node.js et de l'accès à MongoDB (§7.1)
-- [ ] Protéger le dump : ajouter `tmp` et `.env` à `.dockerignore`, et remplacer la ligne `tmp/decouverto-mongo.gz` du `.gitignore` par `tmp/`.
-- [ ] Restaurer la base de test `tmp/decouverto-mongo.gz` dans le MongoDB de dev, **avant** la montée de version, pour disposer d'un point de comparaison.
-- [ ] Ajouter `.nvmrc` (`26`) et le champ `engines` ; installer Node 26 en local.
-- [ ] Passer le Dockerfile en `node:26` et reconstruire l'image ; ajouter le volume anonyme `node_modules` dans `docker-compose-dev.yml`.
-- [ ] Ne garder qu'un fichier de verrouillage, `package-lock.json`, régénéré ; supprimer `npm-shrinkwrap.json`.
-- [ ] Remplacer `waterline`, `sails-mongo` et `connect-mongodb-session` par le pilote `mongodb` et `connect-mongo`, via `libs/db.js` ; adapter les 6 fichiers appelants et supprimer `models/`.
+- [x] Protéger le dump : ajouter `tmp` et `.env` à `.dockerignore`, et remplacer la ligne `tmp/decouverto-mongo.gz` du `.gitignore` par `tmp/`.
+- [x] Restaurer la base de test `tmp/decouverto-mongo.gz` dans le MongoDB de dev, **avant** la montée de version, pour disposer d'un point de comparaison.
+- [x] Ajouter `.nvmrc` (`26`) et le champ `engines`.
+- [ ] Installer Node 26 en local.
+- [x] Passer le Dockerfile en `node:26` et reconstruire l'image ; ajouter le volume anonyme `node_modules` dans `docker-compose-dev.yml`.
+- [x] Ne garder qu'un fichier de verrouillage, `package-lock.json`, régénéré ; supprimer `npm-shrinkwrap.json`.
+- [x] Remplacer `waterline`, `sails-mongo` et `connect-mongodb-session` par le pilote `mongodb` et `connect-mongo`, via `libs/db.js` ; adapter les 6 fichiers appelants et supprimer `models/`.
 - [ ] Recette de l'accès à MongoDB (contrat fonctionnel, §7.1) :
-  - [ ] **base vide** : la structure est créée (collection `users`, index unique sur `email`) et `/admin` propose de créer le premier compte ;
-  - [ ] **base du dump** : les 3 comptes se connectent avec leur mot de passe actuel. Un second démarrage ne modifie rien : la base n'a toujours que l'index `_id_` ;
-  - [ ] liste, création, modification et suppression des comptes ; un e-mail déjà pris est refusé ; impossible de supprimer son propre compte ;
-  - [ ] session conservée après un redémarrage du serveur.
-- [ ] Recette du reste du serveur :
-  - [ ] publication du ZIP d'une randonnée et envoi d'une chanson ;
-  - [ ] mail de statistiques.
+  - [x] **base vide** : la structure est créée (collection `users`, index unique sur `email`) et `/admin` propose de créer le premier compte ;
+  - [x] **base du dump** : un second démarrage ne modifie rien, `users` n'a toujours que l'index `_id_`. Un mot de passe haché par l'ancienne version (Node 12) est accepté ;
+  - [ ] **base du dump** : les 3 comptes se connectent avec leur mot de passe actuel (à faire par leurs propriétaires) ;
+  - [x] liste, création, modification et suppression des comptes ; un e-mail déjà pris est refusé ; impossible de supprimer son propre compte ;
+  - [x] session conservée après un redémarrage du serveur.
+- [x] Recette du reste du serveur :
+  - [x] publication du ZIP d'une randonnée et envoi d'une chanson ;
+  - [x] mail de statistiques (vers un faux serveur SMTP) ;
+  - [x] mise à jour de la carte (`/api/force-tasks/update-map`) : les 1 482 requêtes simultanées échouaient sous Node 26, elles sont maintenant limitées à 20 à la fois ;
+  - [x] build Gulp : il fonctionne encore sous Node 26, la phase 0b peut donc attendre.
 - [ ] Mettre Node à jour sur l'hôte systemd, si ce mode de déploiement est encore utilisé.
 - **Critère de fin** : le site et l'admin fonctionnent sous Node 26, en dev (Docker) comme en production, sans erreur au démarrage. Le contrat fonctionnel de la base est respecté.
 
@@ -661,6 +665,8 @@ Dans ce dépôt-ci, il faut aussi remplacer les liens vers l'ancien site (§5.4)
 | `scripts/build.mjs` | nouveau (esbuild, Lightning CSS, HTML, copie de pdf.js, entrées ESM, mode watch) |
 | [.gitignore](.gitignore) | + `documents/*`, `books/*`, `public/vendor/`, tous les `build.js` et `build.mjs` (retirer `chansons/build.js` de git) ; `tmp/` à la place de `tmp/decouverto-mongo.gz` |
 | [.dockerignore](.dockerignore) | + `tmp`, `.env` |
+| [docker-compose.yml](docker-compose.yml) | + montage de `.env`, qui n'est plus dans l'image |
+| [libs/get-all-first-points.js](libs/get-all-first-points.js) | 20 requêtes à la fois au lieu de toutes ; − `then-request` |
 | `tmp/decouverto-mongo.gz` | dump MongoDB de test (§7.1), jamais versionné ni copié dans l'image |
 | `scripts/import-reader.mjs` | nouveau : import ponctuel des documents de l'ancien site (§9.3) |
 | [save-windows.ps1](save-windows.ps1) | + `documents/`, `books/` |

@@ -1,3 +1,5 @@
+var db = require('../libs/db.js');
+
 // test if user is authenticated
 module.exports = function (req, res, next) {
     if (req.app.get('configurated')) {
@@ -7,9 +9,8 @@ module.exports = function (req, res, next) {
             next();
         }
     } else {
-        req.app.models.users.find().exec(function (err, models) {
-            if (err) return next(err);
-            if (models.length == 0) {
+        db.count().then(function (count) {
+            if (count === 0) {
                 next();
             } else {
                 req.app.set('configurated', true); 
@@ -19,6 +20,6 @@ module.exports = function (req, res, next) {
                     next();
                 }
             }
-        });
+        }).catch(next);
     }
 };

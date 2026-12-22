@@ -10,7 +10,6 @@
 # In Docker : 
 # npm start
 
-version: '3'
 services:
   mongo:
     image: mongo:4.4
@@ -34,6 +33,8 @@ services:
       - 8000:8000
     volumes:
       - .:/usr/src/app 
+      # Keeps the container's own modules (Linux binaries) instead of the host's
+      - /usr/src/app/node_modules
     depends_on:
       mongo:
         condition: service_healthy

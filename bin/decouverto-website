@@ -30,13 +30,10 @@ var server = http.createServer(app);
  * Listen on provided port, on all network interfaces.
  */
 
-var models = require('../models');
+var db = require('../libs/db');
 
-models.waterline.initialize(models.config, function (err, models) {
-  if (err) throw err;
-
-  app.models = models.collections;
-  app.connections = models.connections;
+// A failed connection stops the process, as an uncaught error
+db.connect().then(function () {
   app.walks = require('json-store-list')(path.resolve(__dirname, '../walks/index.json'));
   app.songs = require('json-store-list')(path.resolve(__dirname, '../songs/index.json'));
   app.shops = require('json-store-list')(path.resolve(__dirname, '../shops.json'));
@@ -103,18 +100,13 @@ models.waterline.initialize(models.config, function (err, models) {
   }
 
   schedule.scheduleJob('0 0 0 * * 0', function () {
-    app.models.users.find().exec(function (err, users) {
-      if (!err) {
-        users.forEach(function (user) {
-          delete user.password;
-        });
-        require('../tasks/send-stats')(app.generateStats(), users, function (err) {
-          if (!err) {
-            app.stats.purge(function () { });
-          }
-        });
-      }
-    });
+    db.list().then(function (users) {
+      require('../tasks/send-stats')(app.generateStats(), users, function (err) {
+        if (!err) {
+          app.stats.purge(function () { });
+        }
+      });
+    }).catch(console.error);
   });
 
   // Start server

@@ -3,3 +3,6 @@ node_modules
 decouverto-website.service
 docker-compose**.yml
 walks
+songs
+tmp
+.env

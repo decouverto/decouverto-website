@@ -2,7 +2,7 @@
 
 The main website of Découverto organization with the walks and the presentation of books...
 
-You have to install **mongodb** to run this server.
+You have to install **Node.js 26** (see `.nvmrc`) and **MongoDB 4.4** to run this server.
 
 ## Configuration
 
