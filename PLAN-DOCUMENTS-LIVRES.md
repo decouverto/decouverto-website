@@ -277,6 +277,8 @@ L'accès à MongoDB n'apparaît pas dans ce tableau : il est remplacé (voir ci-
 
 Garder `waterline` 0.10, `sails-mongo` 0.12 et `connect-mongodb-session` 1.4, qui reposent sur le pilote `mongodb` 2.2 (2017), **n'est pas un objectif**. Ce qui compte, c'est que la base garde les mêmes fonctionnalités. On remplace donc ces bibliothèques directement pendant la phase 0a, sans tester d'abord l'ancienne pile.
 
+**Version du serveur MongoDB : ne pas la changer.** Le serveur reste en `mongo:4.4` dans [docker-compose.yml](docker-compose.yml) et [docker-compose-dev.yml](docker-compose-dev.yml). Seules les bibliothèques Node changent, et elles doivent être compatibles avec ce serveur.
+
 **Contrat fonctionnel** (critères d'acceptation) :
 1. **Premier démarrage, base vide** : le serveur crée la base `decouverto`, la collection `users` et un index unique sur `email`. La collection `sessions` est créée par le gestionnaire de sessions.
 2. **Base existante** (démarrages suivants, ou base restaurée depuis le dump) : rien n'est créé, modifié ni supprimé. La structure existante est utilisée telle quelle.
@@ -305,7 +307,7 @@ Garder `waterline` 0.10, `sails-mongo` 0.12 et `connect-mongodb-session` 1.4, qu
 | `connect-mongodb-session` 1.4 | `connect-mongo` 6.x, branché sur le même client MongoDB : un seul pilote, une seule connexion |
 
 - On écarte `connect-mongodb-session` 5 parce qu'il dépend de `mongodb` 5.x ou 6.x : deux pilotes cohabiteraient.
-- **Compatibilité serveur** : vérifier dans la matrice de compatibilité du pilote que la version 7.x gère MongoDB 4.4. Sinon, épingler la dernière 6.x.
+- **Compatibilité serveur** : vérifier dans la matrice de compatibilité du pilote que la version 7.x gère MongoDB 4.4. Sinon, épingler la dernière 6.x (on adapte le pilote, jamais le serveur). Faire la même vérification pour `connect-mongo`.
 
 **Le module `libs/db.js`**
 - **Connexion** : il se connecte à `mongodb://<hôte>:27017/decouverto`, avec l'hôte `mongo` sous Docker et `localhost` sinon (`libs/is-docker.js`, comme aujourd'hui).
@@ -328,7 +330,7 @@ Garder `waterline` 0.10, `sails-mongo` 0.12 et `connect-mongodb-session` 1.4, qu
 
 **Bascule** : les sessions ouvertes au moment du changement sont perdues. Il suffit de se reconnecter.
 
-**Hors périmètre** (à traiter plus tard, dans une mise à jour de sécurité) : `ejs` 2, `multer` 1, `helmet` 3, `passport` 0.4 et le serveur `mongo:4.4`, qui n'est plus maintenu.
+**Hors périmètre** (à traiter plus tard, dans une mise à jour de sécurité) : `ejs` 2, `multer` 1, `helmet` 3 et `passport` 0.4. La version du serveur MongoDB ne change pas (voir ci-dessus), même si la 4.4 n'est plus maintenue.
 
 **À noter** : si Gulp 4.0.1 ne fonctionne plus sous Node 26, enchaîner directement avec la phase 0b, qui le supprime.
 
@@ -625,6 +627,8 @@ Dans ce dépôt-ci, il faut aussi remplacer les liens vers l'ancien site (§5.4)
 ## 12. Décisions et questions ouvertes
 
 ### Décisions prises
+
+- **2026-12-22 — Version de MongoDB : inchangée.** Le serveur reste en `mongo:4.4`. Le pilote et `connect-mongo` sont choisis pour être compatibles avec cette version (§7.1).
 
 - **2026-12-22 — Téléchargement des documents repris : autorisé.** Les 10 documents de l'ancien site sont importés avec `downloadable: true`, alors que l'ancien site était conçu pour empêcher le téléchargement (§9.1). Les nouveaux documents ont aussi `true` par défaut, comme le prévoit la demande initiale. L'admin peut désactiver le téléchargement document par document.
 - **2026-12-22 — Accès à MongoDB : pas d'obligation de garder waterline.** On peut remplacer `waterline`, `sails-mongo` et `connect-mongodb-session` (pilote `mongodb` 2.2) à deux conditions. D'abord, la base et sa structure sont créées au premier démarrage seulement. Ensuite, tout fonctionne avec les données du dump. Le plan les remplace directement par le pilote `mongodb` et `connect-mongo` (§7.1).
