@@ -1,8 +1,11 @@
 module.exports = ['$scope', '$http', '$rootScope', 'notie', '$location', function ($scope, $http, $rootScope, notie, $location) {
     $scope.songs = [];
+    $scope.loading = true;
     $http.get('/api/songs').success(function (data) {
         $scope.songs = data;
-    }).error($rootScope.$error);
+    }).error($rootScope.$error).finally(function () {
+        $scope.loading = false;
+    });
 
     $scope.removeSong = function (id) {
         notie.confirm('Êtes-vous sûre de vouloir supprimer cette chanson ?', 'Oui', 'Annuler', function () {

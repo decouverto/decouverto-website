@@ -1,15 +1,21 @@
 module.exports = ['$scope', '$http', '$rootScope', 'notie', function ($scope, $http, $rootScope, notie) {
     $scope.books = [];
+    $scope.loading = true;
     var documents = {};
+    // The list is complete when both requests are done
+    var pending = 2;
+    function loaded() {
+        if (--pending === 0) $scope.loading = false;
+    }
 
     $http.get('/api/books').success(function (data) {
         $scope.books = data;
-    }).error($rootScope.$error);
+    }).error($rootScope.$error).finally(loaded);
     $http.get('/api/documents').success(function (data) {
         data.forEach(function (doc) {
             documents[doc.id] = doc;
         });
-    }).error($rootScope.$error);
+    }).error($rootScope.$error).finally(loaded);
 
     $scope.getDocument = function (book) {
         return documents[book.document_id];

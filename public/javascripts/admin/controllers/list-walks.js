@@ -1,5 +1,6 @@
 module.exports = ['$scope', '$http', '$rootScope', 'notie', '$location', function ($scope, $http, $rootScope, notie, $location) {
     $scope.walks=[];
+    $scope.loading = true;
     $http.get('/api/stats').success(function(data) {
         $scope.walks = data;
         $scope.totalWeb = 0;
@@ -8,7 +9,9 @@ module.exports = ['$scope', '$http', '$rootScope', 'notie', '$location', functio
             $scope.totalWeb += el.web;
             $scope.totalApp += el.app;
         });
-    }).error($rootScope.$error);
+    }).error($rootScope.$error).finally(function () {
+        $scope.loading = false;
+    });
 
     $scope.removeWalk = function (id) {
         notie.confirm('Êtes-vous sûre de vouloir supprimer ce parcours ?', 'Oui', 'Annuler', function() {

@@ -1,20 +1,26 @@
 module.exports = ['$scope', '$http', '$rootScope', 'notie', 'Upload', 'pdfFirstPage', function ($scope, $http, $rootScope, notie, Upload, pdfFirstPage) {
     $scope.documents = [];
+    $scope.loading = true;
     $scope.progress = false;
     var books = [];
     var categories = {};
+    // The list is complete when all three requests are done
+    var pending = 3;
+    function loaded() {
+        if (--pending === 0) $scope.loading = false;
+    }
 
     $http.get('/api/documents').success(function (data) {
         $scope.documents = data;
-    }).error($rootScope.$error);
+    }).error($rootScope.$error).finally(loaded);
     $http.get('/api/books').success(function (data) {
         books = data;
-    }).error($rootScope.$error);
+    }).error($rootScope.$error).finally(loaded);
     $http.get('/data/document-categories.json').success(function (data) {
         data.forEach(function (category) {
             categories[category.slug] = category.title;
         });
-    }).error($rootScope.$error);
+    }).error($rootScope.$error).finally(loaded);
 
     $scope.getCategory = function (doc) {
         return categories[doc.category];

@@ -1,6 +1,8 @@
 <a class="btn previous" ng-click="$goTo('/')">
     <b>‹</b> Retour</a>
 <h2>Liste des livres</h2>
+<p ng-show="loading">Chargement…</p>
+<div ng-hide="loading">
 <p>Il y a aujourd'hui {{books.length}} livre(s).</p>
 <table ng-show="books.length">
     <tr>
@@ -28,3 +30,4 @@
     </tr>
 </table>
 <p ng-hide="books.length">Aucun livre n'a été ajouté.</p>
+</div>

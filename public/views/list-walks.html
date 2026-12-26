@@ -3,6 +3,8 @@
 <a class="btn" ng-click="forceStats()">Forcer l'envoie des statistiques</a>
 <a class="btn" ng-click="updateMap()">Actualiser la carte</a>
 <h2>Liste des parcours et statistiques</h2>
+<p ng-show="loading">Chargement…</p>
+<div ng-hide="loading">
 <p>Il y a aujourd'hui {{walks.length-3}} parcours.</p>
 <table ng-show="walks.length">
     <tr>
@@ -34,4 +36,5 @@
     </tr>
 </table>
 <p ng-hide="walks.length">Aucun parcours n'a été publié.</p>
+</div>
 <a class="btn btn-small" ng-click="resetStats()">Remettre à zéro les statistiques</a>

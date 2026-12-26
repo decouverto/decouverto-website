@@ -1,6 +1,8 @@
 <a class="btn previous" ng-click="$goTo('/')">
     <b>‹</b> Retour</a>
 <h2>Liste des documents</h2>
+<p ng-show="loading">Chargement…</p>
+<div ng-hide="loading">
 <p>Il y a aujourd'hui {{documents.length}} document(s).</p>
 <p ng-show="getWithoutThumbnail().length && !progress">
     <a class="btn btn-little" ng-click="generateThumbnails()">Générer les vignettes manquantes ({{getWithoutThumbnail().length}})</a>
@@ -44,3 +46,4 @@
     </tr>
 </table>
 <p ng-hide="documents.length">Aucun document n'a été publié.</p>
+</div>
