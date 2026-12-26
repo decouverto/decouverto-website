@@ -464,3 +464,152 @@ td a {
     margin-left: 8px;
     text-decoration: underline;
 }
+
+/* Always in sight on the screens that change the home page */
+.home-page-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 20px;
+    padding: 10px 50px;
+    border-top: 1px solid #e3e3e3;
+    background-color: #fbe9e9;
+}
+
+.home-page-bar p {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.home-page-bar .btn {
+    padding: 11px 22px;
+}
+
+[ng-view] {
+    padding-bottom: 90px;
+}
+
+/* Preview of the home page */
+.preview {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    margin: 0;
+    padding: 0;
+    background-color: #d9dcde;
+}
+
+.preview-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 24px;
+    padding: 10px 16px;
+    border-bottom: 1px solid #c4c8ca;
+    background-color: white;
+}
+
+.preview-bar .btn {
+    margin: 0;
+    padding: 9px 14px;
+}
+
+.preview-state {
+    flex: 1;
+    min-width: 230px;
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.35;
+}
+
+.preview-state::before {
+    content: '';
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background-color: #b9bfc2;
+}
+
+.preview-state[data-status="online"]::before {
+    background-color: #2a7a3d;
+}
+
+.preview-state[data-status="waiting"]::before {
+    background-color: #f08c00;
+}
+
+.preview-state[data-status="error"]::before {
+    background-color: #dc3133;
+}
+
+.preview-sizes {
+    display: flex;
+}
+
+.preview-sizes button {
+    padding: 9px 16px;
+    border: 1px solid #0a0a0a;
+    background-color: white;
+    font: inherit;
+    color: #0a0a0a;
+    cursor: pointer;
+}
+
+.preview-sizes button + button {
+    border-left: 0;
+}
+
+.preview-sizes [aria-pressed="true"] {
+    background-color: #0a0a0a;
+    color: white;
+}
+
+.preview iframe {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    border: 0;
+    background-color: white;
+}
+
+.preview.is-phone iframe {
+    flex: 0 1 844px;
+    align-self: center;
+    width: 390px;
+    max-width: 100%;
+    margin: 16px 0;
+    box-shadow: 0 0 0 10px #0a0a0a;
+    border-radius: 14px;
+}
+
+.home-page-bar .btn:focus-visible,
+.preview-bar .btn:focus-visible,
+.preview-sizes button:focus-visible {
+    outline: 3px solid #168ff9;
+    outline-offset: 2px;
+}
+
+/* The screen is already the one of a phone */
+@media (max-width: 700px) {
+    .preview-sizes {
+        display: none;
+    }
+
+    .home-page-bar {
+        padding: 10px 16px;
+        justify-content: space-between;
+    }
+
+    .home-page-bar p {
+        flex: 1;
+        min-width: 180px;
+    }
+}

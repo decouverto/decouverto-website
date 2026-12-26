@@ -134,7 +134,7 @@
             <%- include('includes/home-edge', { shape: 'barr', color: '#1d5230' }) %>
         </section>
 
-        <section class="layer forest">
+        <section class="layer forest" id="last-walks">
             <div>
                 <h2><%= text('home_last_title') %></h2>
                 <ul class="list">
@@ -170,7 +170,7 @@
                     <h2><%= text('home_books_title') %></h2>
                     <p><%= text('home_books_text') %></p>
                     <% if (shops.length) { %>
-                    <h3><%= text('home_shops_title') %></h3>
+                    <h3 id="shops"><%= text('home_shops_title') %></h3>
                     <ul class="list">
                         <% shops.forEach(function (shop) { %>
                         <li><a href="/livres/"><b><%= shop %></b></a></li>
@@ -187,7 +187,7 @@
 
         <section class="layer sand">
             <div>
-                <h2><%= text('home_songs_title') %></h2>
+                <h2 id="songs"><%= text('home_songs_title') %></h2>
                 <p><%= text('home_songs_text') %></p>
                 <ul class="songs">
                     <% songs.forEach(function (song) { %>
@@ -197,7 +197,7 @@
                 <div class="actions"><a class="btn" href="/chansons/">Toutes les chansons</a></div>
             </div>
             <div>
-                <h2><%= text('home_documents_title') %></h2>
+                <h2 id="documents"><%= text('home_documents_title') %></h2>
                 <p><%= text('home_documents_text') %></p>
                 <ul class="list">
                     <% documents.forEach(function (doc) { %>

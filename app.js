@@ -103,6 +103,7 @@ app.use(session({
 app.use(passport.initialize());
 app.use(passport.session());
 
+app.use('/admin/preview', require('./routes/home-preview'));
 app.use('/admin', require('./routes/admin'));
 app.use('/api/users', require('./routes/users-api'));
 app.use('/api/metas', require('./routes/metas-api'));

@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <title>Aperçu de la page d'accueil | Découverto</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="/stylesheets/admin-styles.min.css">
+</head>
+<body class="preview">
+    <header class="preview-bar">
+        <a class="btn btn-little" id="close" href="/admin/"><b>‹</b> Retour à l'administration</a>
+        <p class="preview-state" id="state" role="status">Chargement de l'aperçu…</p>
+        <div class="preview-sizes" role="group" aria-label="Taille de l'écran">
+            <button type="button" data-size="computer" aria-pressed="true">Ordinateur</button>
+            <button type="button" data-size="phone" aria-pressed="false">Téléphone</button>
+        </div>
+    </header>
+    <iframe id="page" src="/admin/preview/page<%= section ? '#' + section : '' %>" title="Aperçu de la page d'accueil"></iframe>
+    <script src="/javascripts/home-preview/build.js"></script>
+</body>
+</html>

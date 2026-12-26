@@ -1,6 +1,7 @@
 // Gathers everything that the home page shows
 var landscape = require('./home-landscape.js');
 var format = require('./format.js');
+var newest = require('./newest.js');
 var covers = require('../public/music_cover/music-cover.json');
 var documentCategories = require('../public/data/document-categories.json');
 var demo = require('../public/data/home-demo.json');
@@ -52,44 +53,45 @@ function describeWalk(walk) {
     };
 }
 
-// content: { walks, highlights, songs and documents (newest first), shops, metas }
-module.exports = function (content) {
-    var walks = content.walks;
+module.exports = function (app) {
+    var walks = app.walks.getAll();
+    var songs = newest.getNewestSongs(app);
+    var metas = app.metas.getAll();
     var numbers = {
         balades: format.number(walks.length),
         commentees: format.number(walks.filter(function (walk) { return walk.fromBook !== 'true'; }).length),
-        chansons: format.number(content.songs.length)
+        chansons: format.number(songs.length)
     };
     function text(id) {
-        return format.text(content.metas[id] || '').replace(/\{(\w+)\}/g, function (all, name) {
+        return format.text(metas[id] || '').replace(/\{(\w+)\}/g, function (all, name) {
             return numbers.hasOwnProperty(name) ? numbers[name] : all;
         });
     }
 
     // The last ones that were added, when there are more of them than ridges in the landscape
-    var ids = new Set(content.highlights.map(function (highlight) { return highlight.walk_id; }));
+    var ids = new Set(app.highlights.getAll().map(function (highlight) { return highlight.walk_id; }));
     var favourites = [];
     ids.forEach(function (id) {
         var walk = walks.find(function (el) { return el.id === id; });
         if (walk) favourites.push(walk);
     });
 
-    var demoWalk = walks.find(function (walk) { return walk.id === String(content.metas.home_demo_walk).trim(); });
+    var demoWalk = walks.find(function (walk) { return walk.id === String(metas.home_demo_walk).trim(); });
 
     return {
         text: text,
-        description: content.metas.short_desc,
+        description: metas.short_desc,
         landscape: landscape.draw(favourites.slice(-landscape.MAX_WALKS)),
         demo: demoView,
         demoWalk: demoWalk ? describeWalk(demoWalk) : null,
         lastWalks: walks.slice(-6).reverse().map(describeWalk),
         appSteps: text('home_app_steps').split('\n').filter(function (step) { return step.trim(); }),
-        shops: content.shops.map(function (shop) { return format.title(shop.title); }),
-        songs: content.songs.slice(0, 3).map(function (song) {
+        shops: app.shops.getAll().map(function (shop) { return format.title(shop.title); }),
+        songs: songs.slice(0, 3).map(function (song) {
             var cover = covers.find(function (el) { return el.slang === song.cover; });
             return { title: format.title(song.title), category: cover ? cover.title : '', file: '/songs/' + song.audio };
         }),
-        documents: content.documents.slice(0, 4).map(function (doc) {
+        documents: newest.getNewestDocuments(app).slice(0, 4).map(function (doc) {
             return { href: '/documents/' + doc.id + '/', title: format.title(doc.title), details: [getCategory(doc), doc.pages ? doc.pages + ' pages' : ''].filter(Boolean).join(', ') };
         })
     };

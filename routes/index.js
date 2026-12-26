@@ -10,24 +10,7 @@ var themeTiles = require('../public/data/theme-tiles.json');
 var getHomePage = require('../libs/home-page.js');
 var getWalksList = require('../libs/walks-list.js');
 var format = require('../libs/format.js');
-
-function getListedDocuments(app) {
-    return app.documents.getAll().filter(function (doc) { return doc.listed; });
-}
-
-function getNewestDocuments(app) {
-    return getListedDocuments(app).sort(function (a, b) {
-        return b.created_at.localeCompare(a.created_at);
-    });
-}
-
-function getNewestSongs(app) {
-    // Editing one of two songs with the same id stored both as a list, inside the list of songs:
-    // without concat, these songs disappear and the buttons of the next ones play another song
-    // Newest songs first: the store appends new songs at the end of the list.
-    // concat returns a new array, so reverse() does not mutate the store.
-    return [].concat.apply([], app.songs.getAll()).reverse();
-}
+var newest = require('../libs/newest.js');
 
 function findDocument(app, id) {
     return app.documents.getAll().find(function (doc) { return doc.id === id; }) || null;
@@ -51,14 +34,7 @@ var HALF_HOUR = 1800;
 
 /* GET home page */
 router.get('/', cache(HALF_HOUR, true), function (req, res, next) {
-    Object.assign(res.locals, getHomePage({
-        walks: req.app.walks.getAll(),
-        highlights: req.app.highlights.getAll(),
-        songs: getNewestSongs(req.app),
-        documents: getNewestDocuments(req.app),
-        shops: req.app.shops.getAll(),
-        metas: req.app.metas.getAll()
-    }));
+    Object.assign(res.locals, getHomePage(req.app));
     res.render('index');
     req.app.stats.add('home', function () { });
 });
@@ -176,7 +152,7 @@ router.get('/sitemap.xml', function (req, res, next) {
             <changefreq>monthly</changefreq>
             <priority>0.5</priority>
         </url>`
-    getListedDocuments(req.app).forEach(function (doc) {
+    newest.getListedDocuments(req.app).forEach(function (doc) {
         text += `<url>
             <loc>https://decouverto.fr/documents/${doc.id}/</loc>
             <changefreq>monthly</changefreq>
@@ -224,7 +200,7 @@ router.get('/documents/', function (req, res, next) {
     res.locals.categories = documentCategories;
     res.locals.describeFile = describeFile;
     res.locals.getCategoryTitle = getCategoryTitle;
-    res.locals.documents = getNewestDocuments(req.app);
+    res.locals.documents = newest.getNewestDocuments(req.app);
     res.render('documents');
     req.app.stats.add('documents', function () { });
 });
@@ -254,7 +230,7 @@ router.get('/documents/:id/telecharger', function (req, res, next) {
 /* GET chansons page */
 router.get('/chansons/', function (req, res, next) {
     res.locals.metas = req.app.metas.getAll();
-    res.locals.songs = getNewestSongs(req.app).map(function (song) {
+    res.locals.songs = newest.getNewestSongs(req.app).map(function (song) {
         return Object.assign({}, song, { cover: readMusicCover(song.cover) });
     });
     res.render('chansons');

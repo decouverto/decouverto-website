@@ -68,7 +68,7 @@ Without Docker: `npm install`, then `npm run build`. Add `-- --only=<name>` to b
 
 While editing, `npm run code` restarts the server, rebuilds and reloads the browser on each change, on port 3000.
 
-The texts of the home page are in `metas.json` (`home_...`): change them in the admin, or in the file before starting the server. `libs/metas-defaults.js` gives the first value of each text, and the server adds the missing ones to the file when it starts. The home page and the list of walks are generated again every 30 minutes.
+The texts of the home page are in `metas.json` (`home_...`): change them in the admin, or in the file before starting the server. `libs/metas-defaults.js` gives the first value of each text, and the server adds the missing ones to the file when it starts. The home page and the list of walks are generated again every 30 minutes: `/admin/preview/` shows the home page as it will be, without waiting.
 
 The `documents/` and `books/` folders hold what is sent from the admin (PDF files, thumbnails, covers and their `index.json`). They are not in git: back them up and keep them between deployments, like `walks/` and `songs/`.
 

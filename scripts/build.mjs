@@ -18,7 +18,7 @@ const watch = process.argv.includes('--watch');
 const only = process.argv.find(arg => arg.startsWith('--only='))?.slice('--only='.length);
 
 // public/javascripts/<name>/index.js -> public/javascripts/<name>/build.js
-const bundles = ['home', 'nav', 'rando', 'preview', 'gpx-download', 'chansons', 'documents', 'admin'];
+const bundles = ['home', 'nav', 'rando', 'preview', 'gpx-download', 'chansons', 'documents', 'admin', 'home-preview'];
 // public/javascripts/<name>/index.mjs -> public/javascripts/<name>/build.js
 // Not build.mjs: the Caddy of the server would send it as text/plain, and browsers refuse such a module
 const modules = ['document-viewer', 'pdf-cover'];

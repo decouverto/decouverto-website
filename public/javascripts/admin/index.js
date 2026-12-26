@@ -12,6 +12,17 @@ require('angular-qrcode');
 
 
 var app = angular.module('Decouverto', ['ngNotie', 'ngRoute', 'ngFileUpload', 'monospaced.qrcode', 'ui.tinymce']);
+
+// The screens that change the home page have a link to its preview: what they change, and the section to show
+var homePage = {
+    texts: { text: 'Les textes de la page d\'accueil se modifient ici.' },
+    highlights: { text: 'Les favoris sont écrits sur le paysage de la page d\'accueil.' },
+    walks: { text: 'Les 6 dernières balades sont sur la page d\'accueil.', section: 'last-walks' },
+    shops: { text: 'Les points de vente sont sur la page d\'accueil.', section: 'shops' },
+    songs: { text: 'Les 3 dernières chansons sont sur la page d\'accueil.', section: 'songs' },
+    documents: { text: 'Les 4 derniers documents sont sur la page d\'accueil.', section: 'documents' }
+};
+
 app.config(['$routeProvider', function ($routeProvider) {
     // Route configuration
     $routeProvider
@@ -21,11 +32,13 @@ app.config(['$routeProvider', function ($routeProvider) {
         })
         .when('/publish/', {
             templateUrl: '/views/publish.html',
-            controller: 'PublishCtrl'
+            controller: 'PublishCtrl',
+            homePage: homePage.walks
         })
         .when('/list-walks/', {
             templateUrl: '/views/list-walks.html',
-            controller: 'ListWalksCtrl'
+            controller: 'ListWalksCtrl',
+            homePage: homePage.walks
         })
         .when('/list-categories/', {
             templateUrl: '/views/list-categories.html',
@@ -33,51 +46,63 @@ app.config(['$routeProvider', function ($routeProvider) {
         })
         .when('/edit-walk/:id', {
             templateUrl: '/views/edit-walk.html',
-            controller: 'EditWalkCtrl'
+            controller: 'EditWalkCtrl',
+            homePage: homePage.walks
         })
         .when('/list-shops/', {
             templateUrl: '/views/list-shops.html',
-            controller: 'ListShopsCtrl'
+            controller: 'ListShopsCtrl',
+            homePage: homePage.shops
         })
         .when('/list-highlights/', {
             templateUrl: '/views/list-highlights.html',
-            controller: 'ListHighlightsCtrl'
+            controller: 'ListHighlightsCtrl',
+            homePage: homePage.highlights
         })
         .when('/edit-shop/:id', {
             templateUrl: '/views/edit-shop.html',
-            controller: 'EditShopCtrl'
+            controller: 'EditShopCtrl',
+            homePage: homePage.shops
         })
         .when('/edit-walk/:id/zip/', {
             templateUrl: '/views/change-zip.html',
-            controller: 'ChangeZipCtrl'
+            controller: 'ChangeZipCtrl',
+            homePage: homePage.walks
         })
         .when('/metas/', {
             templateUrl: '/views/metas.html',
-            controller: 'MetasCtrl'
+            controller: 'MetasCtrl',
+            homePage: homePage.texts
         })
         .when('/list-songs/', {
             templateUrl: '/views/list-songs.html',
-            controller: 'ListSongsCtrl'
+            controller: 'ListSongsCtrl',
+            homePage: homePage.songs
         })
         .when('/edit-song/:id', {
             templateUrl: '/views/edit-song.html',
-            controller: 'EditSongCtrl'
+            controller: 'EditSongCtrl',
+            homePage: homePage.songs
         })
         .when('/publish-song/', {
             templateUrl: '/views/publish-song.html',
-            controller: 'PublishSongCtrl'
+            controller: 'PublishSongCtrl',
+            homePage: homePage.songs
         })
         .when('/list-documents/', {
             templateUrl: '/views/list-documents.html',
-            controller: 'ListDocumentsCtrl'
+            controller: 'ListDocumentsCtrl',
+            homePage: homePage.documents
         })
         .when('/publish-document/', {
             templateUrl: '/views/publish-document.html',
-            controller: 'PublishDocumentCtrl'
+            controller: 'PublishDocumentCtrl',
+            homePage: homePage.documents
         })
         .when('/edit-document/:id', {
             templateUrl: '/views/edit-document.html',
-            controller: 'EditDocumentCtrl'
+            controller: 'EditDocumentCtrl',
+            homePage: homePage.documents
         })
         .when('/list-books/', {
             templateUrl: '/views/list-books.html',
@@ -95,7 +120,20 @@ app.config(['$routeProvider', function ($routeProvider) {
             redirectTo: '/'
         });
 }]);
-app.run(['$rootScope', '$location', 'notie', function ($rootScope, $location, notie) {
+// An open preview of the home page updates itself when something is saved (see home-preview/index.js)
+app.config(['$httpProvider', function ($httpProvider) {
+    if (!window.BroadcastChannel) return;
+    var channel = new BroadcastChannel('admin-saved');
+    $httpProvider.interceptors.push(function () {
+        return {
+            response: function (response) {
+                if (response.config.method !== 'GET') channel.postMessage(response.config.url);
+                return response;
+            }
+        };
+    });
+}]);
+app.run(['$rootScope', '$location', '$route', 'notie', function ($rootScope, $location, $route, notie) {
     $rootScope.$error = function () { // Send message error
         notie.alert(3, 'Une erreur est survenue.', 3);
     }
@@ -104,6 +142,9 @@ app.run(['$rootScope', '$location', 'notie', function ($rootScope, $location, no
     }
     $rootScope.$path = function () { // Current route path, to highlight the active nav link
         return $location.path();
+    }
+    $rootScope.$homePage = function () { // What the current screen changes on the home page
+        return $route.current && $route.current.homePage;
     }
 }]);
 app.factory('pdfFirstPage', require('./services/pdf-first-page.js'));

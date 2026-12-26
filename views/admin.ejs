@@ -15,6 +15,10 @@
         <p>Vous devez activer l'éxecution du Javascript pour utiliser ce site internet.</p>
       </noscript>
     </div>
+    <div class="home-page-bar" ng-if="$homePage()">
+      <p>{{$homePage().text}}</p>
+      <a class="btn" ng-href="/admin/preview/{{$homePage().section ? '?section=' + $homePage().section : ''}}" target="home-preview">Voir l'aperçu</a>
+    </div>
     <p class="nav">
       <a href="#/" ng-class="{ active: $path() === '/' }"><i class="icon-home"></i> Accueil</a>
       <a href="/admin/users/"><i class="icon-users"></i> Liste des utilisateurs</a>

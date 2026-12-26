@@ -1118,6 +1118,17 @@ footer .terms {
         left: 50%;
         transform: translateX(-75%);
     }
+
+    /* Below the introduction, which takes more of a short screen */
+    .sun {
+        transform: translateY(36px);
+    }
+
+    @container (max-height: 760px) {
+        .sun {
+            transform: translateY(80px);
+        }
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

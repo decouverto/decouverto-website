@@ -1,11 +1,12 @@
 var mcache = require('memory-cache');
+var PREFIX = '__express__';
 
 // duration: time, in seconds, during which the same copy of the page is sent.
 // sameInBrowser: browsers ask for the page again as soon as this copy expires, instead of keeping it for one hour
 module.exports = (duration, sameInBrowser) => {
     return (req, res, next) => {
         // Without the query, which no cached page reads: links shared on social networks each have their own
-        let key = '__express__' + req.baseUrl + req.path;
+        let key = PREFIX + req.baseUrl + req.path;
         let cached = mcache.get(key);
         let expires = cached ? cached.expires : Date.now() + duration * 1000;
         let maxAge = sameInBrowser ? Math.max(0, Math.round((expires - Date.now()) / 1000)) : 3600;
@@ -33,3 +34,6 @@ module.exports = (duration, sameInBrowser) => {
         }
     }
 }
+
+// The copy that visitors get now: { body, expires }, or null
+module.exports.getCopy = path => mcache.get(PREFIX + path);
