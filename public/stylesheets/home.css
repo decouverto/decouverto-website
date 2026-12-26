@@ -107,6 +107,19 @@ button {
     left: calc(-1 * max(0px, (160cqh - 100cqw) / 2, 139cqh - 100cqw));
 }
 
+/* The wider the window, the more the scene is cropped at the top: the sun stays under the menu */
+@container (min-aspect-ratio: 2/1) {
+    .sun {
+        transform: translateY(34px);
+    }
+}
+
+@container (min-aspect-ratio: 11/5) {
+    .sun {
+        transform: translateY(84px);
+    }
+}
+
 .ridge text {
     fill: #fff;
     font: 600 23px Grenze, Georgia, serif;
@@ -322,6 +335,14 @@ p:empty {
     width: 100%;
     height: 100%;
     overflow: visible;
+}
+
+.trees-back {
+    fill: #2a7a3d;
+}
+
+.trees-front {
+    fill: var(--fir);
 }
 
 .relief .relief-area {
@@ -1037,6 +1058,10 @@ footer .terms {
     }
 
     .ridge text {
+        display: none;
+    }
+
+    .trees-back {
         display: none;
     }
 

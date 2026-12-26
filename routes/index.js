@@ -51,18 +51,16 @@ var HALF_HOUR = 1800;
 
 /* GET home page */
 router.get('/', cache(HALF_HOUR, true), function (req, res, next) {
-    getHomePage({
+    Object.assign(res.locals, getHomePage({
         walks: req.app.walks.getAll(),
         highlights: req.app.highlights.getAll(),
         songs: getNewestSongs(req.app),
         documents: getNewestDocuments(req.app),
         shops: req.app.shops.getAll(),
         metas: req.app.metas.getAll()
-    }).then(function (home) {
-        Object.assign(res.locals, home);
-        res.render('index');
-        req.app.stats.add('home', function () { });
-    }).catch(next);
+    }));
+    res.render('index');
+    req.app.stats.add('home', function () { });
 });
 
 /* GET walks page */

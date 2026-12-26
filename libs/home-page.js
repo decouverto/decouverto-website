@@ -7,9 +7,10 @@ var demo = require('../public/data/home-demo.json');
 
 // The recordings and the photos of the walk to listen to are chosen once and for all:
 // its relief, drawn in a box of 1000 x 100, does not change either
-var demoLine = 'M' + demo.relief.map(function (y, i) {
-    return +(i * 1000 / (demo.relief.length - 1)).toFixed(1) + ' ' + y;
-}).join('L');
+var demoStep = 1000 / (demo.relief.length - 1);
+var demoLine = 'M0 ' + demo.relief[0] + 'l' + demo.relief.slice(1).map(function (y, i) {
+    return demoStep + ' ' + +(y - demo.relief[i]).toFixed(1);
+}).join(' ');
 
 function demoHeight(x) {
     var position = x / 100 * (demo.relief.length - 1);
@@ -21,6 +22,11 @@ function minutes(seconds) {
     return Math.floor(seconds / 60) + ':' + String(Math.round(seconds % 60)).padStart(2, '0');
 }
 
+// A tree has its foot just under the line
+function placeTree(tree) {
+    return { x: tree[0], y: +(demoHeight(tree[0]) + 3).toFixed(1), size: tree[1] };
+}
+
 var demoView = {
     line: demoLine,
     area: demoLine + 'V101H0z',
@@ -28,7 +34,8 @@ var demoView = {
     stops: demo.stops.map(function (stop) {
         return { title: stop.title, x: stop.x, y: demoHeight(stop.x), duration: minutes(stop.duration) };
     }),
-    json: JSON.stringify(demo).replace(/</g, '\\u003c')
+    trees: { back: demo.trees.back.map(placeTree), front: demo.trees.front.map(placeTree) },
+    json: JSON.stringify({ start: demo.start, stops: demo.stops, relief: demo.relief }).replace(/</g, '\\u003c')
 };
 
 function getCategory(doc) {
@@ -46,7 +53,7 @@ function describeWalk(walk) {
 }
 
 // content: { walks, highlights, songs and documents (newest first), shops, metas }
-module.exports = async function (content) {
+module.exports = function (content) {
     var walks = content.walks;
     var numbers = {
         balades: format.number(walks.length),
@@ -59,7 +66,7 @@ module.exports = async function (content) {
         });
     }
 
-    // The last ones that were added, when there are too many of them for the landscape
+    // The last ones that were added, when there are more of them than ridges in the landscape
     var ids = new Set(content.highlights.map(function (highlight) { return highlight.walk_id; }));
     var favourites = [];
     ids.forEach(function (id) {
@@ -72,7 +79,7 @@ module.exports = async function (content) {
     return {
         text: text,
         description: content.metas.short_desc,
-        landscape: await landscape.draw(favourites.slice(-landscape.MAX_RIDGES)),
+        landscape: landscape.draw(favourites.slice(-landscape.MAX_WALKS)),
         demo: demoView,
         demoWalk: demoWalk ? describeWalk(demoWalk) : null,
         lastWalks: walks.slice(-6).reverse().map(describeWalk),

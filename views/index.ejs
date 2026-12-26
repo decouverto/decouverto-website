@@ -49,8 +49,8 @@
                 <a class="btn btn-white" href="https://app.decouverto.fr">Télécharger l’application</a>
             </div>
         </div>
-        <%# Each ridge is the elevation profile of a favourite walk: see libs/home-landscape.js %>
-        <svg class="landscape" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice" role="group" aria-label="Nos balades favorites, dessinées par leur relief">
+        <%# The ridges are always the same, with the names of the favourite walks: see libs/home-landscape.js %>
+        <svg class="landscape" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice" role="group" aria-label="Nos balades favorites">
             <defs>
                 <path id="tree" d="M0 0V-5h-13l8-11h-6l7-10h-5l9-15 9 15h-5l7 10h-6l8 11H0z"/>
             </defs>
@@ -60,7 +60,7 @@
                 <g fill="<%= ridge.color %>"><% ridge.trees.forEach(function (tree) { %><use href="#tree" transform="translate(<%= tree.x %> <%= tree.y %>) scale(<%= tree.scale %>)"/><% }); %><path d="<%= ridge.line %>V910H-20z"/></g>
                 <g class="carving"><use href="#line-<%= i %>" y="44" stroke-dasharray="90 14 40 10 150 22" stroke-dashoffset="<%= i * 37 %>"/><use href="#line-<%= i %>" y="59" stroke-dasharray="30 12 120 26 60 16" stroke-dashoffset="<%= i * 37 + 61 %>"/><use href="#line-<%= i %>" y="74" stroke-dasharray="12 20 70 30 24 24" stroke-dashoffset="<%= i * 37 + 122 %>"/></g>
                 <path class="ridge-line" id="line-<%= i %>" d="<%= ridge.line %>"/>
-                <% if (ridge.href) { %><path id="label-<%= i %>" d="<%= ridge.labelPath %>" fill="none"/><text dy="27"><textPath href="#label-<%= i %>" startOffset="<%= ridge.labelStart %>"><%= ridge.label %></textPath></text><% } %>
+                <% if (ridge.href) { %><% if (ridge.label !== ridge.fullLabel) { %><title><%= ridge.fullLabel %></title><% } %><path id="label-<%= i %>" d="<%= ridge.labelPath %>" fill="none"/><text><textPath href="#label-<%= i %>" startOffset="<%= ridge.labelStart %>"><%= ridge.label %></textPath></text><% } %>
             </<%- ridge.href ? 'a' : 'g' %>>
             <% }); %>
             <g class="mascot" style="--i:<%= landscape.ridges.length %>" aria-hidden="true">
@@ -80,6 +80,11 @@
             </div>
             <div class="demo-photo<%= demo.first.tall ? ' is-tall' : '' %>"><img id="demo-photo" src="<%= demo.first.photo %>" alt="" style="object-position:<%= demo.first.framing %>" width="1000" height="561" loading="lazy"></div>
             <div class="relief">
+                <svg aria-hidden="true">
+                    <defs><% [.6, .8, 1.05, 1.35].forEach(function (scale, i) { %><use id="tree-<%= i + 1 %>" href="#tree" transform="scale(<%= scale %>)"/><% }); %></defs>
+                    <g class="trees-back"><% demo.trees.back.forEach(function (tree) { %><use href="#tree-<%= tree.size %>" x="<%= tree.x %>%" y="<%= tree.y %>%"/><% }); %></g>
+                    <g class="trees-front"><% demo.trees.front.forEach(function (tree) { %><use href="#tree-<%= tree.size %>" x="<%= tree.x %>%" y="<%= tree.y %>%"/><% }); %></g>
+                </svg>
                 <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
                     <path class="relief-area" d="<%= demo.area %>"/>
                     <path class="relief-line" d="<%= demo.line %>"/>
