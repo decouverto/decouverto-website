@@ -1016,6 +1016,16 @@ footer .terms {
         display: none;
     }
 
+    /* Without its name, a ridge is no longer a link: neither for a finger nor for the keyboard, which skips hidden elements */
+    a.ridge {
+        visibility: hidden;
+        pointer-events: none;
+    }
+
+    a.ridge > * {
+        visibility: visible;
+    }
+
     /* Without the names, it can be cropped: the scene (160cqh wide) slides left until the mascot shows whole */
     .landscape {
         height: 100%;
