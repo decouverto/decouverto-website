@@ -23,7 +23,7 @@ const bundles = ['home', 'nav', 'rando', 'preview', 'gpx-download', 'chansons', 
 // Not build.mjs: the Caddy of the server would send it as text/plain, and browsers refuse such a module
 const modules = ['document-viewer', 'pdf-cover'];
 // public/stylesheets/<name>.css -> public/stylesheets/<name>.min.css
-const stylesheets = ['index-styles', 'home', 'rando', 'admin-styles'];
+const stylesheets = ['index-styles', 'home', 'home-editor', 'rando', 'admin-styles'];
 // Imported by several stylesheets, which are all built again when it changes
 const sharedStylesheets = ['nav'];
 

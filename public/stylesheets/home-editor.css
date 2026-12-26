@@ -1,0 +1,17 @@
+/* Added to the home page in the texts screen of the admin (see routes/home-preview.js) */
+
+[data-text],
+:has(> [data-text]) {
+    cursor: pointer;
+}
+
+/* The outline has the color of the text: it can be seen on all the backgrounds */
+:is(h2, h3, p, li, span):has(> [data-text]):hover {
+    outline: 2px dashed currentColor;
+    outline-offset: 5px;
+}
+
+/* As for the visitors, an empty text takes no space. Its element stays, to receive the next text */
+:is(h2, h3, p, li, a):has(> [data-text]:empty) {
+    display: none;
+}

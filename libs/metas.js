@@ -29,6 +29,12 @@ MetasStore.prototype.put = function (id, val, cb) {
     this.save(cb);
 }
 
+// Several texts at once: { id: text }
+MetasStore.prototype.putAll = function (values, cb) {
+    Object.assign(this.MetasStore, values);
+    this.save(cb);
+}
+
 // One text per line: the file can also be edited by hand
 MetasStore.prototype.serialize = function () {
     return JSON.stringify(this.MetasStore, null, 4) + '\n';

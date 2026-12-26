@@ -1,25 +1,94 @@
-<a class="btn previous" ng-click="$goTo('/')">
-    <b>‹</b> Retour</a>
-<p class="note">Les changements apparaissent sur le site en 30 minutes au plus.</p>
-<div ng-repeat="group in groups">
-<h2>{{group.name}}</h2>
-<p class="note" ng-if="group.note">{{group.note}}</p>
-<div ng-repeat="meta in group.metas">
-    <h3>{{meta.name}}</h3>
-    <div ng-if="meta.note">
-        <p class="note">{{meta.note}}</p>
+<div class="texts" ng-class="{ 'has-view': isWide && tab === 'home' }">
+    <div class="texts-head">
+        <a class="btn previous" ng-click="$goTo('/')"><b>‹</b> Retour</a>
+        <h2>Textes du site</h2>
+        <div class="texts-tabs">
+            <button type="button" aria-pressed="{{tab === 'home'}}" ng-click="tab = 'home'">Page d'accueil</button>
+            <button type="button" aria-pressed="{{tab === 'others'}}" ng-click="tab = 'others'; hasOthers = true">Autres pages</button>
+        </div>
     </div>
-    <div ng-if="meta.type == 'text'">
-        <input type="text" ng-model="meta.value">
+
+    <div class="texts-home" ng-if="isReady" ng-show="tab === 'home'">
+        <div class="texts-list">
+            <p class="texts-help" ng-if="isWide">Cliquez sur un texte de la page pour le modifier, ou cherchez-le dans cette liste. La page montre vos changements avant l'enregistrement.</p>
+            <p class="texts-help" ng-if="!isWide">Ouvrez une partie de la page pour modifier ses textes.</p>
+            <section class="texts-section" ng-repeat="section in texts.home" ng-class="{ 'is-open': section === opened }">
+                <h3><button type="button" aria-expanded="{{section === opened}}" ng-click="toggle(section, $event)">
+                    {{section.name}}
+                    <span class="texts-changed" ng-if="countChanges(section.texts)">modifié</span>
+                </button></h3>
+                <div class="texts-fields" ng-if="section === opened">
+                    <p class="note" ng-if="section.note">{{section.note}}</p>
+                    <div class="texts-field" ng-repeat="field in section.texts" ng-switch="field.type">
+                        <div class="texts-label">
+                            <label for="text-{{field.id}}">{{field.name}}</label>
+                            <button type="button" class="texts-undo" ng-if="isChanged(field)" ng-click="undo(field)">Annuler ce changement</button>
+                        </div>
+                        <textarea ng-switch-when="lines" id="text-{{field.id}}" rows="{{countRows(field)}}" placeholder="Vide : rien ne s'affiche" ng-model="field.value" ng-focus="show(field)"></textarea>
+                        <div ng-switch-when="walk">
+                            <button type="button" class="texts-walk" id="text-{{field.id}}" ng-click="openWalks()" ng-focus="show(field)" ng-disabled="!walks">
+                                <span ng-if="!walks">Chargement…</span>
+                                <span ng-if="walks && getWalk(field.value)"><b>{{getWalk(field.value).title}}</b> {{getWalk(field.value).details}}</span>
+                                <span ng-if="walks && !getWalk(field.value)">Aucune balade : le bouton ne s'affiche pas.</span>
+                                <u>Changer</u>
+                            </button>
+                            <div class="texts-search" ng-if="walk.isOpen">
+                                <label for="walk-search">Chercher une balade</label>
+                                <input type="text" id="walk-search" placeholder="Un nom, un secteur ou l'adresse de la balade" autocomplete="off" ng-model="walk.search" ng-change="findWalks()">
+                                <button type="button" ng-repeat="result in walk.results" ng-click="chooseWalk(field, result)"><b>{{result.title}}</b> {{result.details}}</button>
+                                <p class="note" ng-if="walk.more > 0">Et {{walk.more}} autres : précisez votre recherche.</p>
+                                <p class="note" ng-if="walk.search && !walk.results.length">Aucune balade ne correspond.</p>
+                            </div>
+                        </div>
+                        <input ng-switch-default type="text" id="text-{{field.id}}" placeholder="Vide : rien ne s'affiche" autocomplete="off" ng-model="field.value" ng-focus="show(field)">
+                        <p class="note" ng-if="field.note">{{field.note}}</p>
+                        <p class="texts-numbers" ng-if="hasNumbers(field)">Ajouter un nombre toujours à jour :
+                            <button type="button" ng-repeat="number in texts.numbers" ng-click="addNumber(field, number)">{{number.name}}</button>
+                        </p>
+                    </div>
+                </div>
+            </section>
+        </div>
+        <div class="texts-view" ng-if="isWide" home-view="startView">
+            <iframe title="Page d'accueil avec vos changements"></iframe>
+            <p ng-if="isViewLate">La page n'a pas pu être actualisée. Vérifiez que vous êtes toujours connecté.</p>
+        </div>
     </div>
-    <div ng-if="meta.type == 'lines'">
-        <textarea class="meta-lines" rows="4" ng-model="meta.value"></textarea>
+
+    <div class="texts-others" ng-if="isReady && hasOthers" ng-show="tab === 'others'">
+        <section class="texts-page">
+            <div class="texts-label">
+                <h3><label for="text-short_desc">{{texts.google.name}}</label></h3>
+                <button type="button" class="texts-undo" ng-if="isChanged(texts.google)" ng-click="undo(texts.google)">Annuler ce changement</button>
+            </div>
+            <p class="note">Le texte affiché sous le nom du site dans les résultats de recherche, et quand quelqu'un partage une page.</p>
+            <textarea id="text-short_desc" rows="3" ng-model="texts.google.value"></textarea>
+            <p class="note">{{texts.google.value.length}} caractères. Au-delà de 155 environ, la fin est coupée.</p>
+            <div class="texts-result" aria-hidden="true">
+                <small>decouverto.fr</small>
+                <b>Découverto | Accueil</b>
+                <span>{{texts.google.value | limitTo: 155}}{{texts.google.value.length > 155 ? '…' : ''}}</span>
+            </div>
+        </section>
+        <section class="texts-page" ng-repeat="field in texts.pages">
+            <div class="texts-label">
+                <h3>{{field.name}}</h3>
+                <button type="button" class="texts-undo" ng-if="isChanged(field)" ng-click="undo(field)">Annuler ce changement</button>
+                <a ng-href="{{field.url}}" target="_blank">Voir la page</a>
+            </div>
+            <p class="note">{{field.note}}</p>
+            <textarea ui-tinymce="tinymceOptions" ng-model="field.value"></textarea>
+        </section>
     </div>
-    <div ng-if="meta.type == 'html'">
-        <textarea ui-tinymce="tinymceOptions" ng-model="meta.value"></textarea>
-        <br>
-    </div>
-    <a class="btn" ng-click="updateMeta(meta)">Modifier</a>
-    <hr>
 </div>
+
+<div class="home-page-bar">
+    <p role="status" ng-switch="countChanges()">
+        <span ng-switch-when="0">Tout est enregistré. Les visiteurs voient vos changements en 30 minutes au plus.</span>
+        <span ng-switch-when="1"><b>1 texte modifié</b>, pas encore enregistré.</span>
+        <span ng-switch-default><b>{{countChanges()}} textes modifiés</b>, pas encore enregistrés.</span>
+    </p>
+    <a class="btn btn-plain" href="/admin/preview/" target="home-preview" ng-if="!countChanges()">Voir l'aperçu</a>
+    <button type="button" class="btn btn-plain" ng-if="countChanges()" ng-click="undoAll()">Tout annuler</button>
+    <button type="button" class="btn" ng-if="countChanges()" ng-disabled="isSaving" ng-click="save()">Enregistrer</button>
 </div>

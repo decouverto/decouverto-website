@@ -2,6 +2,7 @@
 var landscape = require('./home-landscape.js');
 var format = require('./format.js');
 var newest = require('./newest.js');
+var marks = require('./text-marks.js');
 var covers = require('../public/music_cover/music-cover.json');
 var documentCategories = require('../public/data/document-categories.json');
 var demo = require('../public/data/home-demo.json');
@@ -53,19 +54,23 @@ function describeWalk(walk) {
     };
 }
 
-module.exports = function (app) {
+// draft: the texts being edited in the admin, which replace the saved ones. Each text then has marks around it
+module.exports = function (app, draft) {
     var walks = app.walks.getAll();
     var songs = newest.getNewestSongs(app);
-    var metas = app.metas.getAll();
+    var metas = Object.assign({}, app.metas.getAll(), draft);
     var numbers = {
         balades: format.number(walks.length),
         commentees: format.number(walks.filter(function (walk) { return walk.fromBook !== 'true'; }).length),
         chansons: format.number(songs.length)
     };
-    function text(id) {
+    function read(id) {
         return format.text(metas[id] || '').replace(/\{(\w+)\}/g, function (all, name) {
             return numbers.hasOwnProperty(name) ? numbers[name] : all;
         });
+    }
+    function mark(id, value) {
+        return draft ? marks.add(id, value) : value;
     }
 
     // The last ones that were added, when there are more of them than ridges in the landscape
@@ -77,15 +82,21 @@ module.exports = function (app) {
     });
 
     var demoWalk = walks.find(function (walk) { return walk.id === String(metas.home_demo_walk).trim(); });
+    var demoLink = demoWalk ? { href: '/rando/' + demoWalk.id, km: mark('home_demo_walk', format.km(demoWalk.distance)) } : null;
+    var appSteps = read('home_app_steps').split('\n').filter(function (step) { return step.trim(); });
+    if (draft) { // Their elements are needed even when they are empty
+        demoLink = demoLink || { href: '', km: mark('home_demo_walk', '') };
+        if (!appSteps.length) appSteps = [''];
+    }
 
     return {
-        text: text,
+        text: function (id) { return mark(id, read(id)); },
         description: metas.short_desc,
         landscape: landscape.draw(favourites.slice(-landscape.MAX_WALKS)),
         demo: demoView,
-        demoWalk: demoWalk ? describeWalk(demoWalk) : null,
+        demoWalk: demoLink,
         lastWalks: walks.slice(-6).reverse().map(describeWalk),
-        appSteps: text('home_app_steps').split('\n').filter(function (step) { return step.trim(); }),
+        appSteps: appSteps.map(function (step) { return mark('home_app_steps', step); }),
         shops: app.shops.getAll().map(function (shop) { return format.title(shop.title); }),
         songs: songs.slice(0, 3).map(function (song) {
             var cover = covers.find(function (el) { return el.slang === song.cover; });

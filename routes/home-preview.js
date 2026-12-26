@@ -5,6 +5,7 @@ var router = express.Router();
 var auth = require('../policies/auth.js');
 var cache = require('../libs/template-cache.js');
 var getHomePage = require('../libs/home-page.js');
+var marks = require('../libs/text-marks.js');
 
 router.use(auth);
 router.use(function (req, res, next) {
@@ -13,8 +14,8 @@ router.use(function (req, res, next) {
 });
 
 // The same rendering as for the visitors, but never a copy
-function renderHome(req, res, next, callback) {
-    Object.assign(res.locals, getHomePage(req.app));
+function renderHome(req, res, next, callback, draft) {
+    Object.assign(res.locals, getHomePage(req.app, draft));
     res.render('index', {}, function (err, html) {
         if (err) return next(err);
         callback(html);
@@ -33,6 +34,15 @@ router.get('/page', function (req, res, next) {
         res.send(html.replace(/<head>/, '<head><base target="_blank">'));
     });
 });
+
+/* The page of the texts screen of the admin: GET with the saved texts, POST with those being edited, which are not saved */
+function sendDraft(req, res, next) {
+    renderHome(req, res, next, function (html) {
+        res.send(marks.toElements(html).replace('</head>', '<link rel="stylesheet" href="/stylesheets/home-editor.min.css"></head>'));
+    }, req.body || {});
+}
+router.get('/draft', sendDraft);
+router.post('/draft', sendDraft);
 
 /* GET what the bar needs: the version of the page, and the seconds before visitors get it */
 router.get('/state', function (req, res, next) {

@@ -15,7 +15,6 @@ var app = angular.module('Decouverto', ['ngNotie', 'ngRoute', 'ngFileUpload', 'm
 
 // The screens that change the home page have a link to its preview: what they change, and the section to show
 var homePage = {
-    texts: { text: 'Les textes de la page d\'accueil se modifient ici.' },
     highlights: { text: 'Les favoris sont écrits sur le paysage de la page d\'accueil.' },
     walks: { text: 'Les 6 dernières balades sont sur la page d\'accueil.', section: 'last-walks' },
     shops: { text: 'Les points de vente sont sur la page d\'accueil.', section: 'shops' },
@@ -71,8 +70,7 @@ app.config(['$routeProvider', function ($routeProvider) {
         })
         .when('/metas/', {
             templateUrl: '/views/metas.html',
-            controller: 'MetasCtrl',
-            homePage: homePage.texts
+            controller: 'MetasCtrl'
         })
         .when('/list-songs/', {
             templateUrl: '/views/list-songs.html',
@@ -160,6 +158,11 @@ app.controller('ListShopsCtrl', require('./controllers/list-shops.js'));
 app.controller('ListHighlightsCtrl', require('./controllers/list-highlights.js'));
 app.controller('EditShopCtrl', require('./controllers/edit-shop.js'));
 app.controller('MetasCtrl', require('./controllers/metas.js'));
+app.directive('homeView', function () { // Calls the given function with the element, then what it returns when the element is removed
+    return function (scope, element, attrs) {
+        scope.$on('$destroy', scope.$eval(attrs.homeView)(element[0]));
+    };
+});
 app.controller('ChangeZipCtrl', require('./controllers/change-zip.js'));
 app.controller('ListSongsCtrl', require('./controllers/list-songs.js'));
 app.controller('EditSongCtrl', require('./controllers/edit-song.js'));
