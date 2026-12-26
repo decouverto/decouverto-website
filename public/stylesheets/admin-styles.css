@@ -135,7 +135,8 @@ select {
 }
 
 .nav span,
-.nav a:hover {
+.nav a:hover,
+.nav a.active {
     color: white;
     background: #dc3133;
 }

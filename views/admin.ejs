@@ -15,12 +15,12 @@
         <p>Vous devez activer l'éxecution du Javascript pour utiliser ce site internet.</p>
       </noscript>
     </div>
+    <p class="nav">
+      <a href="#/" ng-class="{ active: $path() === '/' }"><i class="icon-home"></i> Accueil</a>
+      <a href="/admin/users/"><i class="icon-users"></i> Liste des utilisateurs</a>
+      <a href="/admin/logout"><i class="icon-power"></i> Se déconnecter</a>
+    </p>
   </div>
-  <p class="nav">
-    <span><i class="icon-home"></i> Accueil</span>
-    <a href="/admin/users/"><i class="icon-users"></i> Liste des utilisateurs</a>
-    <a href="/admin/logout"><i class="icon-power"></i> Se déconnecter</a>
-  </p>
   <script type="text/javascript" src="/javascripts/admin/build.js"></script>
   <script type="module" src="/javascripts/pdf-cover/build.js"></script>
 </body>

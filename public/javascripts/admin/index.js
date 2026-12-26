@@ -103,6 +103,9 @@ app.run(['$rootScope', '$location', 'notie', function ($rootScope, $location, no
     $rootScope.$goTo = function (path) {
         $location.path(path);
     }
+    $rootScope.$path = function () { // Current route path, to highlight the active nav link
+        return $location.path();
+    }
 }]);
 app.factory('pdfFirstPage', require('./services/pdf-first-page.js'));
 app.factory('coverPicker', require('./services/cover-picker.js'));
