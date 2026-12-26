@@ -227,6 +227,48 @@
     cursor: pointer;
 }
 
+/* Tells how the list follows the map. It is above the list only: when it changes, the map does not move */
+.area {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem .75rem;
+    min-height: 3.75rem;
+    margin-bottom: .75rem;
+    padding: .5rem .9rem;
+    background: #f1f1f1;
+}
+
+.area p {
+    flex: 1;
+    min-width: 13rem;
+    line-height: 1.3;
+}
+
+.area.is-active {
+    background: #dff2c8;
+    font-weight: 600;
+}
+
+.icons {
+    position: absolute;
+    width: 0;
+    height: 0;
+}
+
+.area svg,
+.map-back svg,
+.walk-card__actions svg {
+    flex: none;
+    width: 1.35em;
+    height: 1.35em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
 /* Map and list */
 .results {
     display: grid;
@@ -305,8 +347,9 @@
 }
 
 .walk-card {
-    position: relative;
-    padding: .9rem 1rem 1rem;
+    display: flex;
+    flex-direction: column;
+    padding: .9rem 1rem 0;
     border: 1px solid rgba(0, 0, 0, .2);
     background: #fff;
 }
@@ -329,24 +372,85 @@
     color: #000;
 }
 
-.walk-card:hover .walk-card__title {
+.walk-card__title:hover {
     color: var(--red-dark);
     text-decoration: underline;
 }
 
-/* The whole card opens the walk */
-.walk-card__title::after {
-    content: '';
-    position: absolute;
-    inset: 0;
+/* At the bottom of the card, whatever its text */
+.walk-card__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px;
+    margin: auto -1rem 0;
+    border-top: 1px solid rgba(0, 0, 0, .2);
+    background: #cacaca;
 }
 
-.walk-card__title:focus-visible {
-    outline: none;
+.walk-card__actions > * {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    gap: .45rem;
+    min-height: 2.9rem;
+    padding: .3rem .6rem;
+    border: 0;
+    background: #f6f6f6;
+    color: var(--red-dark);
+    font: inherit;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
 }
 
-.walk-card__title:focus-visible::after {
+.walk-card__actions > [hidden] {
+    display: none;
+}
+
+.walk-card__actions > :hover,
+.walk-card__map[aria-pressed="true"] {
+    background: var(--red);
+    color: #fff;
+}
+
+.walk-card.is-on-map {
+    border-color: var(--red);
+    box-shadow: 0 0 0 2px var(--red);
+}
+
+.walk-card__title:focus-visible,
+.walk-card__actions > :focus-visible,
+.map-back:focus-visible {
     outline: 3px solid #168ff9;
+    outline-offset: -3px;
+}
+
+/* Over the map, while it shows a walk of the list */
+.map-back {
+    position: absolute;
+    top: .6rem;
+    right: .6rem;
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    padding: .6rem .9rem;
+    border: 2px solid #000;
+    background: #fff;
+    color: #000;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.map-back[hidden],
+.map-back__narrow {
+    display: none;
+}
+
+.map-back:hover {
+    background: #000;
+    color: #fff;
 }
 
 .walk-card__facts {
@@ -359,7 +463,7 @@
 
 .walk-card__description {
     display: -webkit-box;
-    margin-top: .4rem;
+    margin: .4rem 0 .9rem;
     overflow: hidden;
     color: #444;
     -webkit-box-orient: vertical;
@@ -374,14 +478,40 @@
     padding: .9rem;
 }
 
+/* One column: map, count, then list. The count is below the map, which does not move when the filters change */
 @media (max-width: 1000px) {
+    .walks {
+        display: flex;
+        flex-direction: column;
+    }
+
     .results {
-        grid-template-columns: minmax(0, 1fr);
+        display: contents;
     }
 
     .results__map {
-        position: static;
-        order: 0;
+        position: relative;
+        top: auto;
+        order: 1;
+        margin-top: 1.25rem;
+        scroll-margin-top: calc(var(--nav) + .5rem);
+    }
+
+    .selection {
+        order: 2;
+        margin-top: .25rem;
+    }
+
+    .results__list {
+        order: 3;
+    }
+
+    .map-back__wide {
+        display: none;
+    }
+
+    .map-back__narrow {
+        display: inline;
     }
 
     .results .map {

@@ -18,9 +18,24 @@ var showMore = document.getElementById('show-more');
 var cards = document.getElementById('walk-cards');
 var noResult = document.getElementById('no-result');
 var template = document.getElementById('walk-card');
+var mapColumn = document.querySelector('.results__map');
+var mapBack = document.getElementById('map-back');
+var area = document.getElementById('area');
+var areaText = document.getElementById('area-text');
+var wholeMap = document.getElementById('whole-map');
+var AREA_HELP = areaText.textContent;
+// The map is beside the list, or above it (see rando.css)
+var isNarrow = window.matchMedia('(max-width: 1000px)');
 
 var filters = { theme: '', sector: '', type: '', search: '' };
+// The walks that match the filters, then those that the list shows: all of them, or only those in the visible part of the map
+var matches = [];
 var results = [];
+// True once the visitor has moved the map: the list then follows it
+var isInArea = false;
+// While a walk of the list is shown on the map: what to go back to
+var before = null;
+var walkOnMap = null;
 // The page comes with the first cards of the whole list
 var shown = cards.children.length;
 
@@ -61,7 +76,26 @@ var map = walksMap(document.getElementById('map'), document.getElementById('tile
     return data.then(function (walks) {
         return walks.filter(function (walk) { return walk.latitude !== null; });
     });
+}, {
+    move: function (isOwn) {
+        if (isOwn) {
+            // The list stays as it is around a walk that was chosen in it
+            if (isInArea && !isWalkChosen()) followMap();
+            return;
+        }
+        isInArea = true;
+        if (before) before.isLeft = true;
+        followMap();
+    },
+    select: function (id) {
+        walkOnMap = id;
+        markCards();
+    }
 });
+
+function isWalkChosen() {
+    return before && !before.isLeft;
+}
 
 function isFiltered() {
     return FILTERS.some(function (name) { return filters[name]; });
@@ -70,14 +104,31 @@ function isFiltered() {
 function createCard(walk) {
     var card = template.content.firstElementChild.cloneNode(true);
     var title = card.querySelector('.walk-card__title');
-    title.href = '/rando/' + walk.id;
+    var address = '/rando/' + walk.id;
+    title.href = address;
     title.textContent = walk.title;
     card.querySelector('.walk-card__facts b').textContent = walk.dist + '\u00a0km';
     card.querySelector('.badge').hidden = walk.type !== 'commentee';
     card.querySelector('.walk-card__sector').textContent = walk.sectorName;
     card.querySelector('.walk-card__theme').textContent = walk.themeName;
     card.querySelector('.walk-card__description').textContent = walk.description;
+    var open = card.querySelector('.walk-card__open');
+    open.href = address;
+    open.setAttribute('aria-label', 'Ouvrir le détail : ' + walk.title);
+    var show = card.querySelector('.walk-card__map');
+    show.dataset.walk = walk.id;
+    show.setAttribute('aria-label', 'Voir sur la carte : ' + walk.title);
+    show.hidden = walk.latitude === null;
     return card;
+}
+
+// The card of the walk that the map shows
+function markCards() {
+    cards.querySelectorAll('.walk-card__map').forEach(function (button) {
+        var isShown = button.dataset.walk === walkOnMap;
+        button.setAttribute('aria-pressed', isShown);
+        button.closest('.walk-card').classList.toggle('is-on-map', isShown);
+    });
 }
 
 function addCards(number) {
@@ -85,6 +136,7 @@ function addCards(number) {
     results.slice(shown, shown + number).forEach(function (walk) { fragment.appendChild(createCard(walk)); });
     cards.appendChild(fragment);
     shown = Math.min(results.length, shown + number);
+    markCards();
     updateShowMore();
 }
 
@@ -118,18 +170,21 @@ function showSelection() {
         var field = form.querySelector('[data-filter=' + name + ']');
         if (field.value.trim() !== filters[name]) field.value = filters[name];
         field.classList.toggle('is-active', !!filters[name] && name !== 'search');
-        if (!filters[name]) return;
-        var item = document.createElement('li');
-        var chip = document.createElement('button');
-        chip.type = 'button';
-        chip.className = 'chip';
-        chip.textContent = NAMES[name] + ' : ' + getLabel(name);
-        chip.title = 'Retirer ce filtre';
-        chip.addEventListener('click', function () { change(name, ''); });
-        item.appendChild(chip);
-        activeFilters.appendChild(item);
+        if (filters[name]) addChip(NAMES[name] + ' : ' + getLabel(name), function () { change(name, ''); });
     });
     showAll.hidden = !isFiltered();
+}
+
+function addChip(text, remove) {
+    var item = document.createElement('li');
+    var chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'chip';
+    chip.textContent = text;
+    chip.title = 'Retirer ce filtre';
+    chip.addEventListener('click', remove);
+    item.appendChild(chip);
+    activeFilters.appendChild(item);
 }
 
 var asked = 0;
@@ -140,21 +195,115 @@ function update() {
     data.then(function (walks) {
         if (current !== asked) return; // the filters changed in the meantime
         var words = simplify(filters.search).split(/\s+/).filter(Boolean);
-        results = walks.filter(function (walk) {
+        matches = walks.filter(function (walk) {
             return (!filters.theme || walk.theme === filters.theme) &&
                 (!filters.sector || walk.sector === filters.sector) &&
                 (!filters.type || walk.type === filters.type) &&
                 words.every(function (word) { return walk.text.indexOf(word) !== -1; });
         });
-        count.textContent = results.length ? formatNumber(results.length) + (results.length > 1 ? ' balades' : ' balade') : 'Aucune balade';
-        noResult.hidden = results.length > 0;
-        cards.innerHTML = '';
-        cards.classList.remove('is-loading');
-        shown = 0;
-        addCards(STEP);
-        map.show(isFiltered() ? results.map(function (walk) { return walk.id; }) : null);
+        leaveWalk();
+        // The filters do not move a map that the visitor has placed
+        map.show(isFiltered() ? matches.map(function (walk) { return walk.id; }) : null, isInArea);
+        updateList();
     }).catch(showError);
 }
+
+function getResults() {
+    if (!isInArea) return matches;
+    var visible = map.getVisible();
+    return matches.filter(function (walk) { return visible.has(walk.id); });
+}
+
+// The map has moved: nothing changes in the page when the same walks are still visible
+function followMap() {
+    var next = getResults();
+    var isSame = next.length === results.length && next.every(function (walk, i) { return walk === results[i]; });
+    if (!isSame) updateList();
+}
+
+function updateList() {
+    results = getResults();
+    var isLimited = results.length < matches.length;
+    count.textContent = (results.length ? formatNumber(results.length) + (results.length > 1 ? ' balades' : ' balade') : 'Aucune balade') +
+        (isLimited ? ' sur ' + formatNumber(matches.length) : '');
+    showArea(isLimited);
+    noResult.hidden = results.length > 0;
+    noResult.textContent = matches.length ?
+        'Aucune balade dans cette zone. Dézoomez ou déplacez la carte pour en trouver.' :
+        'Aucune balade ne correspond. Retirez un des filtres pour en voir d’autres.';
+    returnToTop();
+    cards.innerHTML = '';
+    cards.classList.remove('is-loading');
+    shown = 0;
+    addCards(STEP);
+}
+
+// Tells that the list is limited to the visible part of the map
+function showArea(isLimited) {
+    area.classList.toggle('is-active', isLimited);
+    areaText.textContent = isLimited ? 'La liste suit la carte : elle ne montre que les balades de la zone affichée.' : AREA_HELP;
+    wholeMap.hidden = !isLimited;
+    showSelection();
+    if (isLimited) addChip('Zone de la carte', showWholeMap);
+}
+
+function showWholeMap() {
+    isInArea = false;
+    update();
+}
+
+// Beside the map, the list is replaced: its beginning comes back in sight, and the map stays where it is
+function returnToTop() {
+    if (isNarrow.matches) return;
+    var hidden = parseFloat(getComputedStyle(mapColumn).top) - mapColumn.parentNode.getBoundingClientRect().top;
+    if (hidden > 0) window.scrollBy(0, -hidden);
+}
+
+/* A walk of the list on the map */
+function showOnMap(id) {
+    if (!isWalkChosen()) before = { view: map.getView(), isInArea: isInArea };
+    before.id = id;
+    before.shown = shown;
+    mapBack.hidden = false;
+    map.focus(id);
+    if (!isNarrow.matches) return;
+    scrollTo(mapColumn, 'start');
+    mapBack.focus({ preventScroll: true });
+}
+
+function leaveWalk() {
+    before = null;
+    mapBack.hidden = true;
+}
+
+function goBack() {
+    var last = before;
+    var hasNewList = last.isLeft;
+    leaveWalk();
+    isInArea = last.isInArea;
+    if (last.view) map.setView(last.view);
+    else map.show(isFiltered() ? matches.map(function (walk) { return walk.id; }) : null);
+    if (hasNewList) {
+        updateList();
+        if (last.shown > shown) addCards(last.shown - shown);
+    }
+    var button = cards.querySelector('[data-walk="' + last.id + '"]');
+    if (!button) return;
+    if (isNarrow.matches) scrollTo(button.closest('.walk-card'), 'center');
+    button.focus({ preventScroll: true });
+}
+
+function scrollTo(element, block) {
+    var isReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    element.scrollIntoView({ behavior: isReduced ? 'auto' : 'smooth', block: block });
+}
+
+cards.addEventListener('click', function (event) {
+    var button = event.target.closest('.walk-card__map');
+    if (button) showOnMap(button.dataset.walk);
+});
+mapBack.addEventListener('click', goBack);
+wholeMap.addEventListener('click', showWholeMap);
 
 function showError(err) {
     console.error(err);
@@ -188,10 +337,8 @@ function change(name, value) {
 
 // After a click on a tile, at least the beginning of the results must be visible
 function showResults() {
-    var top = selection.getBoundingClientRect().top;
-    if (top < window.innerHeight * 0.75) return;
-    var isReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    selection.scrollIntoView({ behavior: isReduced ? 'auto' : 'smooth', block: 'start' });
+    if (selection.getBoundingClientRect().top < window.innerHeight * 0.75) return;
+    scrollTo(isNarrow.matches ? mapColumn : selection, 'start');
 }
 
 if (tiles) {
@@ -218,6 +365,7 @@ document.getElementById('search').addEventListener('input', function (event) {
 
 showAll.addEventListener('click', function () {
     FILTERS.forEach(function (name) { filters[name] = ''; });
+    isInArea = false;
     writeAddress();
     update();
 });
@@ -235,7 +383,7 @@ if (isFiltered()) {
     showSelection(); // browsers refill the fields when a page is reloaded
     data.then(function (walks) {
         if (asked) return;
-        results = walks;
+        results = matches = walks;
         updateShowMore();
     }, showError);
 }
