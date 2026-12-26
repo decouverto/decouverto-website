@@ -95,20 +95,21 @@ button {
     container-type: size;
     position: relative;
     height: 100svh;
-    min-height: 42rem;
-    max-height: 68rem;
+    /* On very wide windows, high enough for the ridges to stay below the title */
+    min-height: max(42rem, 43.5vw);
+    max-height: min(68rem, 62.5vw + 12rem);
     background: var(--red);
     color: #fff;
     overflow: hidden;
 }
 
-/* Cropped on narrow windows: the scene (8:5, so 160cqh wide) slides left until the mascot shows whole */
+/* The scene (8:5) is always as wide as the window, so that no name is cut: it is cropped at the top, or has more sky above */
 .landscape {
     position: absolute;
     bottom: 0;
-    height: 100%;
-    width: max(100%, 160cqh);
-    left: calc(-1 * max(0px, (160cqh - 100cqw) / 2, 139cqh - 100cqw));
+    left: 0;
+    width: 100%;
+    height: min(100%, 62.5cqw);
 }
 
 /* The wider the window, the more the scene is cropped at the top: the sun stays under the navigation bar */
@@ -995,6 +996,7 @@ footer .terms {
     .sky {
         height: 92svh;
         min-height: 38rem;
+        max-height: 68rem;
     }
 
     .intro {
@@ -1012,6 +1014,13 @@ footer .terms {
 
     .ridge text {
         display: none;
+    }
+
+    /* Without the names, it can be cropped: the scene (160cqh wide) slides left until the mascot shows whole */
+    .landscape {
+        height: 100%;
+        width: max(100%, 160cqh);
+        left: calc(-1 * max(0px, (160cqh - 100cqw) / 2, 139cqh - 100cqw));
     }
 
     .trees-back {

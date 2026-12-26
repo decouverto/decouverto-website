@@ -37,7 +37,7 @@ function curvePath(points) {
     return d;
 }
 
-// nameFrom: the names start after this x, to stay clear of the title of the page. nameAt: the x that they prefer
+// nameFrom: the names start after this x, to stay clear of the title and the button of the page. nameAt: the x that they prefer
 var ridges = scene.ridges.map(function (ridge) {
     var points = toPoints(ridge.heights);
     var baseline = toPoints(ridge.nameHeights);
