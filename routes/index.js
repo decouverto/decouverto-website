@@ -222,7 +222,9 @@ router.get('/chansons/', function (req, res, next) {
     res.locals.metas = req.app.metas.getAll();
     // Editing one of two songs with the same id stored both as a list, inside the list of songs:
     // without concat, these songs disappear and the buttons of the next ones play another song
-    res.locals.songs = [].concat.apply([], req.app.songs.getAll()).map(function (song) {
+    // Newest songs first: the store appends new songs at the end of the list.
+    // concat returns a new array, so reverse() does not mutate the store.
+    res.locals.songs = [].concat.apply([], req.app.songs.getAll()).reverse().map(function (song) {
         return Object.assign({}, song, { cover: readMusicCover(song.cover) });
     });
     res.render('chansons');
