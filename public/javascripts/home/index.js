@@ -1,5 +1,5 @@
+require('../nav/index.js');
 var walksMap = require('../shared/walks-map.js');
-var startMenu = require('./menu.js');
 var startSongs = require('./songs.js');
 var startDemo = require('./demo.js');
 var startNearby = require('./nearby.js');
@@ -21,7 +21,6 @@ function getWalks() {
     return walks;
 }
 
-startMenu();
 // Only one sound at a time
 var songs = startSongs(function () { demo.pause(); });
 var demo = startDemo(function () { songs.pause(); });

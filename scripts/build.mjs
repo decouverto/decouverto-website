@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import browserslist from 'browserslist';
 import * as esbuild from 'esbuild';
 import { minify as minifyHtml } from 'html-minifier-terser';
-import { browserslistToTargets, transform } from 'lightningcss';
+import { browserslistToTargets, bundle } from 'lightningcss';
 
 const require = createRequire(import.meta.url);
 process.chdir(fileURLToPath(new URL('..', import.meta.url)));
@@ -24,6 +24,8 @@ const bundles = ['home', 'nav', 'rando', 'preview', 'gpx-download', 'chansons', 
 const modules = ['document-viewer', 'pdf-cover'];
 // public/stylesheets/<name>.css -> public/stylesheets/<name>.min.css
 const stylesheets = ['index-styles', 'home', 'rando', 'admin-styles'];
+// Imported by several stylesheets, which are all built again when it changes
+const sharedStylesheets = ['nav'];
 
 const cssTargets = browserslistToTargets(browserslist());
 
@@ -100,13 +102,12 @@ function copyPdfjs() {
 
 function buildCss(name) {
     const file = `public/stylesheets/${name}.css`;
-    const { code, warnings } = transform({
+    const { code, warnings } = bundle({
         filename: file,
-        code: fs.readFileSync(file),
         minify: !watch,
         targets: cssTargets
     });
-    for (const { message, loc } of warnings) console.warn(`${file}:${loc.line}: ${message}`);
+    for (const { message, loc } of warnings) console.warn(`${loc.filename}:${loc.line}: ${message}`);
     fs.writeFileSync(`public/stylesheets/${name}.min.css`, code);
 }
 
@@ -156,11 +157,13 @@ async function serve(names) {
     await build(names.filter(name => !scripts[name]));
 
     if (names.includes('css')) {
-        browserSync.watch(stylesheets.map(name => `public/stylesheets/${name}.css`), watchOptions).on('change', file => {
+        const watched = [...stylesheets, ...sharedStylesheets].map(name => `public/stylesheets/${name}.css`);
+        browserSync.watch(watched, watchOptions).on('change', file => {
             const name = path.basename(file, '.css');
+            const names = sharedStylesheets.includes(name) ? stylesheets : [name];
             try {
-                buildCss(name);
-                browserSync.reload(`${name}.min.css`);
+                names.forEach(buildCss);
+                browserSync.reload(names.map(name => `${name}.min.css`));
             } catch (err) {
                 console.error(`${file}: ${err.message}`);
             }

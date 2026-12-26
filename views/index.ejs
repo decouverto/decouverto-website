@@ -28,20 +28,8 @@
 
 <body>
     <a class="skip-link" href="#walks">Aller au contenu</a>
+    <%- include('includes/nav-bar', { activePage: 'accueil' }) %>
     <header class="sky">
-        <div class="top-bar">
-            <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
-            <nav class="menu" id="menu" aria-label="Navigation principale">
-                <a href="/" aria-current="page">Accueil</a>
-                <a href="https://calendrier.decouverto.fr">Calendrier</a>
-                <a href="/livres/">Livres</a>
-                <a href="https://app.decouverto.fr">Application</a>
-                <a href="https://podcast.decouverto.fr">Podcasts</a>
-                <a href="/rando/">Randonnées</a>
-                <a href="/chansons/">Chansons</a>
-                <a href="/documents/">Documents</a>
-            </nav>
-        </div>
         <div class="intro">
             <h1>Découverto</h1>
             <p><%= text('home_intro') %></p>
