@@ -14,10 +14,9 @@ require('angular-qrcode');
 var app = angular.module('Decouverto', ['ngNotie', 'ngRoute', 'ngFileUpload', 'monospaced.qrcode', 'ui.tinymce']);
 app.config(['$routeProvider', function ($routeProvider) {
     // Route configuration
-    // Browsers keep the views for 3 days: add or change the number (?v=) of a view after changing it
     $routeProvider
         .when('/', {
-            templateUrl: '/views/home.html?v=2',
+            templateUrl: '/views/home.html',
             controller: 'HomeCtrl'
         })
         .when('/publish/', {
