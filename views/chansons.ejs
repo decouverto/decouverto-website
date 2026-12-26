@@ -35,8 +35,6 @@
             <p style="margin-bottom: 2em;">Découvrez les chansons de l'association Découverto. Ces créations musicales
                 accompagnent nos randonnées, célèbrent la nature et le patrimoine local.</p>
 
-            <script id="songs-data" type="application/json"><%- JSON.stringify(songs || []) %></script>
-
             <div class="chansons-global-player" role="region" aria-label="Lecteur audio">
                 <div class="chansons-global-player__row">
                     <button type="button" class="chansons-global-player__btn" data-action="prev"
@@ -71,16 +69,13 @@
                             <% if(songs[i].description) { %>
                                 <p><%= songs[i].description %></p>
                             <% } %>
-                            <audio controls preload="none" data-role="card-audio">
-                                <source src="/songs/<%= songs[i].audio %>" type="audio/mpeg">
-                                Votre navigateur ne supporte pas l'élément audio.
-                            </audio>
                             <div class="chansons-card-actions">
                                 <a class="chansons-card-download" href="/songs/<%= songs[i].audio %>" download
                                     aria-label="Télécharger la chanson">⬇ Télécharger</a>
                             </div>
                             <% if(songs[i].cover) { %>
-                                <img src="/music_cover/<%= songs[i].cover %>.webp" alt="<%= songs[i].title %>">
+                                <img src="/music_cover/<%= songs[i].cover %>.webp" alt="<%= songs[i].title %>"
+                                    width="256" height="256" loading="lazy">
                             <% } else { %>
                                 <div class="chansons-card-no-cover" aria-hidden="true">
                                     <svg><use href="#music-note" /></svg>
@@ -97,7 +92,8 @@
             </div>
         </section>
         <%- include('includes/footer'); %>
-            <script type="text/javascript" src="/javascripts/chansons/build.js"></script>
+            <%# Browsers keep scripts for 3 days, and the previous one does not work with this page: hence the number %>
+            <script type="text/javascript" src="/javascripts/chansons/build.js?v=2"></script>
 </body>
 
 </html>

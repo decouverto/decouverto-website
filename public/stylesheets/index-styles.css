@@ -1068,6 +1068,10 @@ a.categories-link:hover {
     border-radius: 14px;
     box-shadow: 0 10px 26px rgba(0, 0, 0, 0.06);
     transition: transform 0.12s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    /* There are hundreds of cards: those out of the screen are not rendered */
+    animation: none;
+    content-visibility: auto;
+    contain-intrinsic-height: auto 480px;
 }
 
 .chansons-cards .card:hover {
@@ -1082,6 +1086,7 @@ a.categories-link:hover {
 
 .chansons-cards .card img {
     width: 100%;
+    height: auto;
     max-width: none;
     margin-bottom: 0.9rem;
     border-radius: 10px;
@@ -1115,13 +1120,6 @@ a.categories-link:hover {
     margin-bottom: 0.75rem;
     flex-grow: 1;
     min-height: auto;
-}
-
-.chansons-cards .card audio {
-    width: 100%;
-    margin: 0;
-    margin-top: auto;
-    margin-bottom: 0.65rem;
 }
 
 .chansons-card-actions {

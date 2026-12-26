@@ -18,14 +18,6 @@ if (navToggle && navMenu) {
     });
 }
 
-function safeJsonParse(text, fallback) {
-    try {
-        return JSON.parse(text);
-    } catch (e) {
-        return fallback;
-    }
-}
-
 function toInt(value, fallback) {
     var n = parseInt(value, 10);
     return isNaN(n) ? fallback : n;
@@ -50,13 +42,21 @@ function setPlayingCardByIndex(index) {
     if (card) card.classList.add('is-playing');
 }
 
+function getText(card, selector) {
+    var el = card.querySelector(selector);
+    return el ? el.textContent.trim() : '';
+}
+
+// The cards are the list of songs: the position in this list is their data-song-index
 function getSongsFromPage() {
-    var el = document.getElementById('songs-data');
-    if (!el) return [];
-    var data = safeJsonParse((el.textContent || '').trim(), []);
-    if (!Array.isArray(data)) return [];
-    return data.filter(function (s) {
-        return s && s.audio && s.title;
+    var cards = document.querySelectorAll('.chansons-cards .card[data-song-index]');
+    return Array.prototype.map.call(cards, function (card) {
+        return {
+            id: card.getAttribute('data-song-id'),
+            title: getText(card, 'h4.title'),
+            description: getText(card, 'p'),
+            src: card.querySelector('.chansons-card-download').getAttribute('href')
+        };
     });
 }
 
@@ -93,7 +93,7 @@ function initChansonsPlayer() {
 
     function getDesiredSrcForIndex(index) {
         var song = songs[clampIndex(index, songs.length)];
-        return song ? ('/songs/' + song.audio) : '';
+        return song ? song.src : '';
     }
 
     function selectIndex(index) {
@@ -251,19 +251,6 @@ function initChansonsPlayer() {
         }
         return btn;
     }
-
-    function removeCardAudioBlocks() {
-        document.querySelectorAll('audio[data-role="card-audio"]').forEach(function (a) {
-            try { a.pause(); } catch (e) { }
-            if (a.parentNode) a.parentNode.removeChild(a);
-        });
-    }
-
-    // Replace per-card audio with a play button when JS runs
-    document.querySelectorAll('.chansons-cards .card').forEach(function (card) {
-        ensureCardPlayButton(card);
-    });
-    removeCardAudioBlocks();
 
     // Card play button → global play
     document.querySelectorAll('.chansons-cards .card').forEach(function (card) {
