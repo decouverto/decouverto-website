@@ -1,0 +1,7 @@
+<li class="walk-card">
+    <h3><a class="walk-card__title" href="/rando/<%= walk.id %>" target="_blank"><%= walk.title %></a></h3>
+    <p class="walk-card__facts"><b><%= walk.km %></b><span class="badge"<%= walk.isCommented ? '' : ' hidden' %>>Balade commentée</span></p>
+    <p>Secteur : <span class="walk-card__sector"><%= walk.sector %></span></p>
+    <p>Thème : <span class="walk-card__theme"><%= walk.theme %></span></p>
+    <p class="walk-card__description"><%= walk.description %></p>
+</li>

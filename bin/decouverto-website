@@ -44,13 +44,7 @@ db.connect().then(function () {
   app.shops = require('json-store-list')(path.resolve(__dirname, '../shops.json'));
   app.stats = require('json-store-stats')(path.resolve(__dirname, '../stats.json'));
   app.highlights = require('json-store-list')(path.resolve(__dirname, '../highlights.json'));
-  app.metas = require('../libs/metas')({
-    short_desc: '',
-    books: '',
-    long_desc: '',
-    app_doc: '',
-    documents: ''
-  }, path.resolve(__dirname, '../metas.json'));
+  app.metas = require('../libs/metas')(require('../libs/metas-defaults'), path.resolve(__dirname, '../metas.json'));
   app.generateStats = function () {
     var walks = app.walks.getAll();
     var stats = app.stats.getAll();

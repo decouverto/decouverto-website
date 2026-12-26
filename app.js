@@ -36,6 +36,8 @@ if (app.get('env') === 'development') {
     app.use(minifyTemplate());
 }
 
+// Unknown to this version of Express
+express.static.mime.define({ 'image/avif': ['avif'] });
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: 259200000, immutable: false }));
 
 app.use('/save', express.static(path.join(__dirname, 'walks'), { maxAge: 3600000, immutable: false }));

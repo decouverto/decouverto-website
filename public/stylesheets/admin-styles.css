@@ -141,6 +141,16 @@ select {
     background: #dc3133;
 }
 
+textarea.meta-lines {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0 0 1rem;
+    padding: 0.5rem;
+    border: 1px solid #cacaca;
+    font: inherit;
+}
+
 p.note {
     color: #7f8c8d;
     font-size: 0.9rem;

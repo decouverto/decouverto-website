@@ -6,9 +6,27 @@ var path = require('path');
 var cleanString = require('get-clean-string')('-', { '\'': '-' });
 var readMusicCover = require('../libs/read-music-cover.js');
 var documentCategories = require('../public/data/document-categories.json');
+var themeTiles = require('../public/data/theme-tiles.json');
+var getHomePage = require('../libs/home-page.js');
+var getWalksList = require('../libs/walks-list.js');
+var format = require('../libs/format.js');
 
 function getListedDocuments(app) {
     return app.documents.getAll().filter(function (doc) { return doc.listed; });
+}
+
+function getNewestDocuments(app) {
+    return getListedDocuments(app).sort(function (a, b) {
+        return b.created_at.localeCompare(a.created_at);
+    });
+}
+
+function getNewestSongs(app) {
+    // Editing one of two songs with the same id stored both as a list, inside the list of songs:
+    // without concat, these songs disappear and the buttons of the next ones play another song
+    // Newest songs first: the store appends new songs at the end of the list.
+    // concat returns a new array, so reverse() does not mutate the store.
+    return [].concat.apply([], app.songs.getAll()).reverse();
 }
 
 function findDocument(app, id) {
@@ -28,33 +46,54 @@ function getCategoryTitle(doc) {
     return category ? category.title : '';
 }
 
+// The same copy of these pages for 30 minutes, in the browsers too: then everything is read again
+var HALF_HOUR = 1800;
+
 /* GET home page */
-router.get('/', cache(1800), function (req, res, next) {
-    walks = req.app.walks.getAll();
-    highlights = req.app.highlights.getAll();
-    length = walks.length;
-    selected_walks = [];
-    walks.forEach(function (element) {
-        for (var k in highlights) {
-            if (highlights[k].walk_id == element.id) {
-                selected_walks.push(element);
-            }
-        }
-    });
-    res.locals.selected_walks = selected_walks;
-    res.locals.walks = walks.slice(Math.max(length - 6, 1));
-    res.locals.walks_number = length;
-    res.locals.metas = req.app.metas.getAll();
-    res.render('index');
-    req.app.stats.add('home', function () { });
+router.get('/', cache(HALF_HOUR, true), function (req, res, next) {
+    getHomePage({
+        walks: req.app.walks.getAll(),
+        highlights: req.app.highlights.getAll(),
+        songs: getNewestSongs(req.app),
+        documents: getNewestDocuments(req.app),
+        shops: req.app.shops.getAll(),
+        metas: req.app.metas.getAll()
+    }).then(function (home) {
+        Object.assign(res.locals, home);
+        res.render('index');
+        req.app.stats.add('home', function () { });
+    }).catch(next);
 });
 
 /* GET walks page */
-router.get('/rando/', cache(1800), function (req, res, next) {
-    res.locals.walks = req.app.walks.getAll();
-    res.locals.metas = req.app.metas.getAll();
-    res.render('walks');
-    req.app.stats.add('home', function () { });
+router.get('/rando/', cache(HALF_HOUR, true), function (req, res, next) {
+    getWalksList(req.app.walks.getAll()).then(function (list) {
+        Object.assign(res.locals, list);
+        // A tile disappears with its theme
+        res.locals.tiles = [];
+        themeTiles.forEach(function (tile) {
+            var theme = list.themes.find(function (el) { return el.slug === tile.slug; });
+            if (theme) res.locals.tiles.push(Object.assign({ count: theme.count }, tile));
+        });
+        res.locals.metas = req.app.metas.getAll();
+        res.locals.format = format;
+        res.render('walks');
+        req.app.stats.add('home', function () { });
+    }).catch(next);
+});
+
+/* GET all the walks, for the filters and the map of the walks page: rows instead of objects, to be lighter */
+router.get('/rando/liste.json', cache(HALF_HOUR, true), function (req, res, next) {
+    getWalksList(req.app.walks.getAll()).then(function (list) {
+        var toRow = function (group) { return [group.slug, group.name]; };
+        res.json({
+            sectors: list.sectors.map(toRow),
+            themes: list.themes.map(toRow),
+            walks: list.walks.map(function (walk) {
+                return [walk.id, walk.title, walk.km, walk.sector, walk.theme, walk.isCommented ? 1 : 0, walk.latitude, walk.longitude, walk.description];
+            })
+        });
+    }).catch(next);
 });
 
 /* GET sector page */
@@ -187,10 +226,7 @@ router.get('/documents/', function (req, res, next) {
     res.locals.categories = documentCategories;
     res.locals.describeFile = describeFile;
     res.locals.getCategoryTitle = getCategoryTitle;
-    // Newest first
-    res.locals.documents = getListedDocuments(req.app).sort(function (a, b) {
-        return b.created_at.localeCompare(a.created_at);
-    });
+    res.locals.documents = getNewestDocuments(req.app);
     res.render('documents');
     req.app.stats.add('documents', function () { });
 });
@@ -220,11 +256,7 @@ router.get('/documents/:id/telecharger', function (req, res, next) {
 /* GET chansons page */
 router.get('/chansons/', function (req, res, next) {
     res.locals.metas = req.app.metas.getAll();
-    // Editing one of two songs with the same id stored both as a list, inside the list of songs:
-    // without concat, these songs disappear and the buttons of the next ones play another song
-    // Newest songs first: the store appends new songs at the end of the list.
-    // concat returns a new array, so reverse() does not mutate the store.
-    res.locals.songs = [].concat.apply([], req.app.songs.getAll()).reverse().map(function (song) {
+    res.locals.songs = getNewestSongs(req.app).map(function (song) {
         return Object.assign({}, song, { cover: readMusicCover(song.cover) });
     });
     res.render('chansons');

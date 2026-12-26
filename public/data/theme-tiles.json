@@ -1,0 +1,32 @@
+[
+    {
+        "slug": "beaux-paysages",
+        "title": "Beaux paysages",
+        "image": "/images/themes/beaux-paysages.avif"
+    },
+    {
+        "slug": "beaux-rochers",
+        "title": "Beaux rochers",
+        "image": "/images/themes/beaux-rochers.avif"
+    },
+    {
+        "slug": "au-bord-de-l-eau",
+        "title": "Au bord de l’eau",
+        "image": "/images/themes/au-bord-de-l-eau.avif"
+    },
+    {
+        "slug": "beaux-chateaux",
+        "title": "Beaux châteaux",
+        "image": "/images/themes/beaux-chateaux.avif"
+    },
+    {
+        "slug": "cascades",
+        "title": "Cascades",
+        "image": "/images/themes/cascades.avif"
+    },
+    {
+        "slug": "histoire",
+        "title": "Histoire",
+        "image": "/images/themes/histoire.avif"
+    }
+]

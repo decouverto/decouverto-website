@@ -2,154 +2,235 @@
 <html lang="fr">
 
 <head>
+    <meta charset="utf-8">
     <title>Découverto | Accueil</title>
-    <link rel="stylesheet" href="/stylesheets/index-styles.min.css" />
-    <link rel="stylesheet" href="/stylesheets/ol.css" type="text/css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="preload" href="/fonts/grenze-gotisch.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/grenze-400.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/stylesheets/home.min.css">
     <link rel="manifest" href="/manifest.json">
     <link href="/favicon.ico" rel="shortcut icon" type="image/x-icon">
     <meta name="theme-color" content="#dc3133">
     <meta name="msapplication-navbutton-color" content="#dc3133">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta charset="utf-8">
-    <meta name="description" itemprop="description" content="<%= metas.short_desc %>">
+    <meta name="description" itemprop="description" content="<%= description %>">
     <meta name="image" itemprop="image" content="https://decouverto.fr/icons/512.png">
     <meta itemprop="name" content="Découverto | Accueil">
     <meta name="og:title" content="Découverto | Accueil">
-    <meta name="og:description" content="<%= metas.short_desc %>">
+    <meta name="og:description" content="<%= description %>">
     <meta name="og:url" content="https://decouverto.fr">
     <meta name="og:site_name" content="Découverto">
     <meta name="og:locale" content="fr_FR">
     <meta name="fb:admins" content="1803338833217763">
     <meta name="og:type" content="website">
+    <script>document.documentElement.classList.add('js')</script>
+    <script src="/javascripts/home/build.js" defer></script>
 </head>
 
 <body>
-    <nav class="nav">
-        <button class="nav-toggle" aria-label="Toggle navigation" aria-expanded="false">
-            <span class="hamburger"></span>
-        </button>
-        <ul class="nav-menu">
-            <li><a id="go-to-home" class="active">Accueil</a></li>
-            <li><a href="https://calendrier.decouverto.fr">Calendrier</a></li>
-            <li><a href="/livres/">Livres</a></li>
-            <li><a href="https://app.decouverto.fr" target="_blank">Application</a></li>
-            <li><a href="https://podcast.decouverto.fr">Podcasts</a></li>
-            <li><a id="go-to-walks">Randonnées</a></li>
-            <li><a href="/chansons/">Chansons</a></li>
-            <li><a href="/documents/">Documents</a></li>
-        </ul>
-    </nav>
-    <header class="home">
-        <div class="content">
+    <a class="skip-link" href="#walks">Aller au contenu</a>
+    <header class="sky">
+        <div class="top-bar">
+            <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
+            <nav class="menu" id="menu" aria-label="Navigation principale">
+                <a href="/" aria-current="page">Accueil</a>
+                <a href="https://calendrier.decouverto.fr">Calendrier</a>
+                <a href="/livres/">Livres</a>
+                <a href="https://app.decouverto.fr">Application</a>
+                <a href="https://podcast.decouverto.fr">Podcasts</a>
+                <a href="/rando/">Randonnées</a>
+                <a href="/chansons/">Chansons</a>
+                <a href="/documents/">Documents</a>
+            </nav>
+        </div>
+        <div class="intro">
             <h1>Découverto</h1>
-            <h2>
-                <%= metas.long_desc %>
-            </h2>
-            <div>
-                <a href="https://app.decouverto.fr" class="big-btn">Télécharger l'application</a>
-                <a href="/livres" class="big-btn">Points de vente des livres</a>
+            <p><%= text('home_intro') %></p>
+            <div class="actions">
+                <a class="btn btn-white" href="https://app.decouverto.fr">Télécharger l’application</a>
             </div>
         </div>
+        <%# Each ridge is the elevation profile of a favourite walk: see libs/home-landscape.js %>
+        <svg class="landscape" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice" role="group" aria-label="Nos balades favorites, dessinées par leur relief">
+            <defs>
+                <path id="tree" d="M0 0V-5h-13l8-11h-6l7-10h-5l9-15 9 15h-5l7 10h-6l8 11H0z"/>
+            </defs>
+            <circle class="sun" cx="1090" cy="424" r="176" fill="#f8dcdc"/>
+            <% landscape.ridges.forEach(function (ridge, i) { %>
+            <<%- ridge.href ? 'a href="' + ridge.href + '"' : 'g' %> class="ridge<%= ridge.isLight ? ' is-light' : '' %><%= ridge.isFront ? ' is-front' : '' %>" style="--i:<%= i %>">
+                <g fill="<%= ridge.color %>"><% ridge.trees.forEach(function (tree) { %><use href="#tree" transform="translate(<%= tree.x %> <%= tree.y %>) scale(<%= tree.scale %>)"/><% }); %><path d="<%= ridge.line %>V910H-20z"/></g>
+                <g class="carving"><use href="#line-<%= i %>" y="44" stroke-dasharray="90 14 40 10 150 22" stroke-dashoffset="<%= i * 37 %>"/><use href="#line-<%= i %>" y="59" stroke-dasharray="30 12 120 26 60 16" stroke-dashoffset="<%= i * 37 + 61 %>"/><use href="#line-<%= i %>" y="74" stroke-dasharray="12 20 70 30 24 24" stroke-dashoffset="<%= i * 37 + 122 %>"/></g>
+                <path class="ridge-line" id="line-<%= i %>" d="<%= ridge.line %>"/>
+                <% if (ridge.href) { %><path id="label-<%= i %>" d="<%= ridge.labelPath %>" fill="none"/><text dy="27"><textPath href="#label-<%= i %>" startOffset="<%= ridge.labelStart %>"><%= ridge.label %></textPath></text><% } %>
+            </<%- ridge.href ? 'a' : 'g' %>>
+            <% }); %>
+            <g class="mascot" style="--i:<%= landscape.ridges.length %>" aria-hidden="true">
+                <image href="/images/home/mascot.webp" x="<%= landscape.mascot.x %>" y="<%= landscape.mascot.y %>" width="<%= landscape.mascot.width %>" height="<%= landscape.mascot.height %>"/>
+            </g>
+        </svg>
     </header>
-    <section class="second-header">
-        <div class="content">
-            <p>
-                <%= metas.header_second_line_description %>
-            </p>
-            <a href="<%= metas.header_second_line_btn_link %>"<% if (!/^\/(?!\/)/.test(metas.header_second_line_btn_link)) { %> target="_blank"<% } %> class="btn">
-                <%= metas.header_second_line_btn %>
-            </a>
-        </div>
-    </section>
-    <section class="map-container">
-        <h2 id="walks-title">Carte des balades</h2>
-        <div id="map" class="map">
-            <div id="popup"></div>
-        </div>
-        <div class="link-container">
-            <a href="#" id="tile-source-map">Changer de fond de carte</a>
-        </div>
-    </section>
-    <section class="content">
-        <noscript>Vous devez activer l'utilisation du Javascript afin de pouvoir voir la carte.</noscript>
-        <% if(selected_walks.length){ %>
-            <h2>Nos balades favorites</h2>
-            <div class="highlighted-cards">
-                <% for(var i=0; i<selected_walks.length; i++) {%>
-                    <div class="card">
-                        <h4 class="title">
-                            <%= selected_walks[i].title %>
-                        </h4>
-                        <p><b>Kilométrage:</b>
-                            <%= (selected_walks[i].distance/1000).toFixed(1) %>km
-                        </p>
-                        <p><b>Secteur:</b> <span class="zone">
-                                <%=selected_walks[i].zone%>
-                            </span></p>
-                        <p><b>Thème:</b> <span class="theme">
-                                <%=selected_walks[i].theme%>
-                            </span></p>
-                        <a href="/rando/<%= selected_walks[i].id %>" target="_blank">Aperçu</a>
-                    </div>
-                    <% } %>
+
+    <main>
+        <section class="demo" aria-labelledby="demo-title">
+            <div class="demo-text">
+                <h2 id="demo-title"><%= text('home_demo_title') %></h2>
+                <p><%= text('home_demo_text') %></p>
+                <% if (demoWalk) { %>
+                <div class="actions"><a class="btn" href="<%= demoWalk.href %>">Voir cette balade de <%= demoWalk.km %></a></div>
+                <% } %>
             </div>
-            <% } %>
-                <h2 id="walks-title">Dernières balades publiées</h2>
-                <div class="last-cards">
-                    <% for(var i=0; i<walks.length; i++) {%>
-                        <div class="card">
-                            <h4 class="title">
-                                <%= walks[i].title %>
-                            </h4>
-                            <p><b>Kilométrage:</b>
-                                <%= (walks[i].distance/1000).toFixed(1) %>km
-                            </p>
-                            <p><b>Type de balade:</b> <span class="type">
-                                    <%if (walks[i].fromBook=="true" ) { %>Tracé uniquement<% } else { %>Balade commentée
-                                            <% } %>
-                                </span></p>
-                            <p><b>Secteur:</b> <span class="zone">
-                                    <%=walks[i].zone%>
-                                </span></p>
-                            <p><b>Thème:</b> <span class="theme">
-                                    <%=walks[i].theme%>
-                                </span></p>
-                            <a href="/rando/<%= walks[i].id %>" target="_blank">Aperçu</a>
-                        </div>
-                        <% } %>
+            <div class="demo-photo<%= demo.first.tall ? ' is-tall' : '' %>"><img id="demo-photo" src="<%= demo.first.photo %>" alt="" style="object-position:<%= demo.first.framing %>" width="1000" height="561" loading="lazy"></div>
+            <div class="relief">
+                <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+                    <path class="relief-area" d="<%= demo.area %>"/>
+                    <path class="relief-line" d="<%= demo.line %>"/>
+                    <path class="relief-line is-done" id="demo-done" d=""/>
+                </svg>
+                <% demo.stops.forEach(function (stop, i) { %>
+                <button class="stop" type="button" tabindex="-1" aria-hidden="true" style="left:<%= stop.x %>%;top:<%= stop.y %>%" data-stop="<%= i %>"><svg viewBox="0 0 34 45"><path d="M17 45C14 33 2 27 2 16a15 15 0 0 1 30 0c0 11-12 17-15 29z"/></svg></button>
+                <% }); %>
+                <i class="position" id="demo-position"></i>
+            </div>
+            <div class="player">
+                <button class="play" id="demo-play" type="button" aria-pressed="false" aria-label="Écouter"></button>
+                <p class="player-title"><strong id="demo-stop"></strong><span id="demo-time"></span></p>
+                <ol class="stops" aria-label="Les arrêts de la balade">
+                    <% demo.stops.forEach(function (stop, i) { %>
+                    <li><button type="button" data-stop="<%= i %>"><b><%= stop.title %></b> <span><%= stop.duration %></span></button></li>
+                    <% }); %>
+                </ol>
+            </div>
+            <script type="application/json" id="demo-data"><%- demo.json %></script>
+            <%- include('includes/home-edge', { shape: 'climont', color: '#b8e994' }) %>
+        </section>
+
+        <section class="layer meadow" id="walks">
+            <nav class="signpost" aria-label="Rubriques">
+                <ul>
+                    <li style="--dot:#f07d1a"><a href="/rando/"><b>Randonnées</b><span><%= text('home_sign_walks') %></span></a></li>
+                    <li style="--dot:#12a5a0"><a href="https://app.decouverto.fr"><b>Application</b><span><%= text('home_sign_app') %></span></a></li>
+                    <li style="--dot:#7a4a9e"><a href="/livres/"><b>Livres</b><span><%= text('home_sign_books') %></span></a></li>
+                    <li style="--dot:#e65c8f"><a href="/chansons/"><b>Chansons</b><span><%= text('home_sign_songs') %></span></a></li>
+                    <li style="--dot:#8b5a3c"><a href="/documents/"><b>Documents</b><span><%= text('home_sign_documents') %></span></a></li>
+                    <li style="--dot:#5b6b80"><a href="https://podcast.decouverto.fr"><b>Podcasts</b><span><%= text('home_sign_podcasts') %></span></a></li>
+                    <li style="--dot:#e9a98f"><a href="https://calendrier.decouverto.fr"><b>Calendrier</b><span><%= text('home_sign_calendar') %></span></a></li>
+                </ul>
+            </nav>
+            <div>
+                <h2><%= text('home_map_title') %></h2>
+                <p><%= text('home_map_text') %></p>
+                <div id="map" class="map"><p class="map-message">Chargement de la carte…</p></div>
+                <noscript><p>Vous devez activer Javascript pour voir la carte.</p></noscript>
+                <div class="actions">
+                    <button class="btn" type="button" id="nearby-button">Près de chez moi</button>
+                    <button class="btn btn-white" type="button" id="tile-source-map">Changer de fond de carte</button>
                 </div>
-                <div class="card card-blue">
-                    Pour chercher de manière exhaustive une randonnée nous mettons à disposition une liste: <a
-                        href="/rando" target="_blank">Liste exhaustive des randonnées</a>
+                <div id="nearby" hidden></div>
+            </div>
+            <%- include('includes/home-edge', { shape: 'barr', color: '#1d5230' }) %>
+        </section>
+
+        <section class="layer forest">
+            <div>
+                <h2><%= text('home_last_title') %></h2>
+                <ul class="list">
+                    <% lastWalks.forEach(function (walk) { %>
+                    <li><a href="<%= walk.href %>"><b><%= walk.title %></b><span><%= walk.sector %></span><span class="km"><%= walk.km %></span></a></li>
+                    <% }); %>
+                </ul>
+                <div class="actions">
+                    <a class="btn btn-white" href="/rando/">Voir la liste complète</a>
                 </div>
-                <h2>Comment fonctionne l'application ?</h2>
-                <div class="howto">
-                    <div class="howto-step">
-                        <p>Nous proposons une <b>application d'audioguide forestier</b>. Plus de <%= walks_number %>
-                                balades sont disponibles à ce jour ! Pour en profiter:</p>
-                        <ol>
-                            <li><b><a href="https://app.decouverto.fr/">Téléchargez l'application</a></b></li>
-                            <li><b>Sélectionnez une randonnée et téléchargez la</b></li>
-                            <li><b>Rendez-vous au point de départ</b> à l'aide du bouton prévu à cet effet</li>
-                            <li><b>Commencez la balade</b> en appuyant sur le bouton "Démarrer la promenade"</li>
-                            <li>Libre à vous d'écouter les explications audio qui apparaissent sur le parcours</li>
-                        </ol>
-                        <p>Nous attirons votre attention quant au fait que cette application n'est qu'une aide à la
-                            randonnée. En utilisant cette application vous vous engagez à jamais rechercher de
-                            responsabilité auprès de l'association Découverto en cas de problème, d'incident, d'accident
-                            ou même si vous vous perdez.</p>
-                        <a href="/documentation-installation/" target="_blank" class="btn">Plus de détails sur
-                            l'installation</a>
+            </div>
+            <%- include('includes/home-edge', { shape: 'donon', color: '#dc3133' }) %>
+        </section>
+
+        <section class="layer rock">
+            <%- include('includes/home-strata') %>
+            <div>
+                <div>
+                    <h2><%= text('home_app_title') %></h2>
+                    <p><%= text('home_app_text') %></p>
+                    <ol class="steps">
+                        <% appSteps.forEach(function (step) { %>
+                        <li><%= step %></li>
+                        <% }); %>
+                    </ol>
+                    <p class="note"><%= text('home_app_note') %></p>
+                    <div class="actions">
+                        <a class="btn btn-white" href="https://app.decouverto.fr">Télécharger l’application</a>
+                        <a class="btn btn-white" href="/documentation-installation/">Aide à l’installation</a>
                     </div>
-                    <div class="howto-step">
-                        <img id="img">
-                        <div class="loader" id="img-loader"></div>
+                </div>
+                <div>
+                    <h2><%= text('home_books_title') %></h2>
+                    <p><%= text('home_books_text') %></p>
+                    <% if (shops.length) { %>
+                    <h3><%= text('home_shops_title') %></h3>
+                    <ul class="list">
+                        <% shops.forEach(function (shop) { %>
+                        <li><a href="/livres/"><b><%= shop %></b></a></li>
+                        <% }); %>
+                    </ul>
+                    <% } %>
+                    <div class="actions">
+                        <a class="btn btn-white" href="/livres/">Livres et points de vente</a>
                     </div>
                 </div>
-    </section>
-    <%- include('includes/footer'); %>
-        <script type="text/javascript" src="/javascripts/ol.js"></script>
-        <script type="text/javascript" src="/javascripts/index/build.js"></script>
+            </div>
+            <%- include('includes/home-edge', { shape: 'climont', color: '#fff' }) %>
+        </section>
+
+        <section class="layer sand">
+            <div>
+                <h2><%= text('home_songs_title') %></h2>
+                <p><%= text('home_songs_text') %></p>
+                <ul class="songs">
+                    <% songs.forEach(function (song) { %>
+                    <li><button class="song-play" type="button" data-song="<%= song.file %>" data-title="<%= song.title %>" aria-label="Écouter : <%= song.title %>"></button><div><b><%= song.title %></b><span><%= song.category %></span></div></li>
+                    <% }); %>
+                </ul>
+                <div class="actions"><a class="btn" href="/chansons/">Toutes les chansons</a></div>
+            </div>
+            <div>
+                <h2><%= text('home_documents_title') %></h2>
+                <p><%= text('home_documents_text') %></p>
+                <ul class="list">
+                    <% documents.forEach(function (doc) { %>
+                    <li><a href="<%= doc.href %>"><b><%= doc.title %></b><span><%= doc.details %></span></a></li>
+                    <% }); %>
+                </ul>
+                <div class="actions"><a class="btn" href="/documents/">Accéder aux documents</a></div>
+            </div>
+            <%- include('includes/home-edge', { shape: 'donon', color: '#3b3b3b' }) %>
+        </section>
+    </main>
+
+    <footer>
+        <div>
+            <img src="/images/home/logo.webp" alt="" width="80" height="80" loading="lazy">
+            <h2>Les Balades de Découverto</h2>
+            <p>Webmaster : <a href="https://cedric-jung.eu/fr/">Cédric JUNG</a></p>
+        </div>
+        <div>
+            <h2><a href="/mentions-legales.html">Mentions légales</a></h2>
+            <p>Association Découverto, 18 rue Bentz-Eck, La Hoube, 57850 France
+                <br><a href="mailto:decouverto@yahoo.com">decouverto@yahoo.com</a>, <a href="tel:+33677567612">06 77 56 76 12</a>
+                <br>Directeur de la publication : Vincent Fetter, président
+                <br>Hébergeur : OVH, 2 rue Kellermann, 59100 Roubaix, France</p>
+        </div>
+        <div>
+            <h2>Liens utiles</h2>
+            <ul>
+                <li><a href="https://www.facebook.com/decouverto/">Facebook</a></li>
+                <li><a href="https://boutique.decouverto.fr/">Boutique</a></li>
+                <li><a href="https://benevoles.decouverto.fr/">Bénévoles</a></li>
+                <li><a href="/livres/">Livres</a></li>
+                <li><a href="/documents/">Documents</a></li>
+                <li><a href="/admin/login">Administration</a></li>
+            </ul>
+        </div>
+        <p class="terms">En poursuivant votre navigation sur ce site, vous acceptez <a href="/mentions-legales.html">nos conditions générales d’utilisation</a>.</p>
+    </footer>
 </body>
 
 </html>

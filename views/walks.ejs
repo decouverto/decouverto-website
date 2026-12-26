@@ -2,14 +2,16 @@
 <html lang="fr">
 
 <head>
+    <meta charset="utf-8">
     <title>Découverto | Randonnées</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="/stylesheets/index-styles.min.css" />
+    <link rel="stylesheet" href="/stylesheets/rando.min.css" />
+    <link rel="preload" href="/rando/liste.json" as="fetch" crossorigin>
     <link rel="manifest" href="/manifest.json">
     <link href="/favicon.ico" rel="shortcut icon" type="image/x-icon">
     <meta name="theme-color" content="#dc3133">
     <meta name="msapplication-navbutton-color" content="#dc3133">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta charset="utf-8">
     <meta name="description" itemprop="description" content="<%= metas.short_desc %>">
     <meta name="image" itemprop="image" content="https://decouverto.fr/icons/512.png">
     <meta itemprop="name" content="Découverto | Randonnées">
@@ -20,68 +22,86 @@
     <meta name="og:locale" content="fr_FR">
     <meta name="fb:admins" content="1803338833217763">
     <meta name="og:type" content="website">
+    <script src="/javascripts/nav/build.js" defer></script>
+    <script src="/javascripts/rando/build.js" defer></script>
 </head>
 
 <body>
-    <%- include('includes/nav', {activePage: 'randonnees' }); %>
+    <%- include('includes/nav', { activePage: 'randonnees' }); %>
 
-        <section class="content">
-            <h2 id="walks-title">Les Balades</h2>
-            <div class="card card-blue">
-                Pour chercher de manière intuitive une randonnée nous mettons à disposition une carte: <a href="/"
-                    target="_blank">Carte des balades</a>
+    <main class="walks">
+        <h2>Les balades</h2>
+
+        <% if (tiles.length) { %>
+        <%# Without Javascript, each tile opens the page of its theme %>
+        <ul class="tiles<%= tiles.length === 6 ? ' tiles--mosaic' : '' %>" id="tiles">
+            <% tiles.forEach(function (tile) { %>
+            <li><a class="tile" href="/theme/<%= tile.slug %>" data-theme="<%= tile.slug %>"><img src="<%= tile.image %>" alt=""><span class="tile__label"><b><%= tile.title %></b> <%= tile.count %> balades</span></a></li>
+            <% }); %>
+        </ul>
+        <% } %>
+
+        <form class="filters" id="filters" role="search">
+            <p>
+                <label for="theme">Thème</label>
+                <select id="theme" data-filter="theme">
+                    <option value="">Tous les thèmes</option>
+                    <% themes.forEach(function (theme) { %><option value="<%= theme.slug %>"><%= theme.name %> (<%= theme.count %>)</option><% }); %>
+                </select>
+            </p>
+            <p>
+                <label for="sector">Secteur</label>
+                <select id="sector" data-filter="sector">
+                    <option value="">Tous les secteurs</option>
+                    <% sectors.forEach(function (sector) { %><option value="<%= sector.slug %>"><%= sector.name %> (<%= sector.count %>)</option><% }); %>
+                </select>
+            </p>
+            <p>
+                <label for="type">Type</label>
+                <select id="type" data-filter="type">
+                    <option value="">Tous les types</option>
+                    <option value="commentee">Balade commentée</option>
+                    <option value="trace">Tracé uniquement</option>
+                </select>
+            </p>
+            <p>
+                <label for="search">Recherche</label>
+                <input type="search" id="search" data-filter="search" autocomplete="off" placeholder="Un nom, un lieu…">
+            </p>
+        </form>
+
+        <noscript>
+            <p>Activez Javascript pour voir la carte et filtrer les balades. Sans lui, choisissez un thème :</p>
+            <ul class="themes-links">
+                <% themes.forEach(function (theme) { %><li><a href="/theme/<%= theme.slug %>"><%= theme.name %></a></li><% }); %>
+            </ul>
+        </noscript>
+
+        <div class="selection" id="selection">
+            <p class="selection__count" id="count" role="status"><%= format.number(walks.length) %> balades</p>
+            <ul class="selection__filters" id="active-filters"></ul>
+            <button class="action-btn" type="button" id="show-all" hidden>Tout afficher</button>
+        </div>
+
+        <div class="results">
+            <div class="results__map">
+                <div class="map" id="map"><p class="map-message">Chargement de la carte…</p></div>
+                <button class="action-btn" type="button" id="tile-source-map">Changer de fond de carte</button>
             </div>
-            <div class="filter-box">
-                <div class="selector-group">
-                    <label for="sectors-input">Secteurs:</label>
-                    <select id="sectors-input">
-                        <option value="all">Tous</option>
-                    </select>
-                </div>
-                <div class="selector-group">
-                    <label for="themes-input">Thèmes:</label>
-                    <select id="themes-input">
-                        <option value="all">Tous</option>
-                    </select>
-                </div>
-                <div class="selector-group">
-                    <label for="types-input">Types:</label>
-                    <select id="types-input">
-                        <option value="all">Tous</option>
-                    </select>
-                </div>
-                <div class="search-group">
-                    <label for="search-input">Recherche:</label>
-                    <input type="text" id="search-input" placeholder="Recherche" class="search-input">
-                </div>
+            <div class="results__list">
+                <ul class="walk-cards" id="walk-cards">
+                    <% walks.slice(0, 24).forEach(function (walk) { %>
+                    <%- include('includes/walk-card', { walk: { id: walk.id, title: walk.title, km: format.km(walk.km * 1000), isCommented: walk.isCommented, sector: sectors[walk.sector].name, theme: themes[walk.theme].name, description: walk.description } }) %>
+                    <% }); %>
+                </ul>
+                <p class="no-result" id="no-result" hidden>Aucune balade ne correspond. Retirez un des filtres pour en voir d’autres.</p>
+                <button class="action-btn action-btn-main" type="button" id="show-more" hidden></button>
             </div>
-            <% for(var i=0; i<walks.length; i++) {%>
-                <div class="card walks" id="<%= walks[i].id %>">
-                    <h4 class="title">
-                        <%= walks[i].title %>
-                    </h4>
-                    <p><b>Kilométrage:</b>
-                        <%= (walks[i].distance/1000).toFixed(1) %>km
-                    </p>
-                    <p><b>Type de balade:</b> <span class="type">
-                            <%if (walks[i].fromBook=="true" ) { %>Tracé uniquement<% } else { %>Balade commentée<% } %>
-                        </span></p>
-                    <p><b>Secteur:</b> <span class="zone">
-                            <%=walks[i].zone%>
-                        </span></p>
-                    <p><b>Thème:</b> <span class="theme">
-                            <%=walks[i].theme%>
-                        </span></p>
-                    <p class="description">
-                        <%= walks[i].description %>
-                    </p>
-                    <a href="/rando/<%= walks[i].id %>" target="_blank">Aperçu</a>
-                </div>
-                <% } %>
-        </section>
-        <%- include('includes/footer'); %>
-            <script type="text/javascript" src="/javascripts/nav/build.js"></script>
-            <script type="text/javascript" src="/javascripts/walks/build.js"></script>
+        </div>
+        <template id="walk-card"><%- include('includes/walk-card', { walk: { id: '', title: '', km: '', isCommented: true, sector: '', theme: '', description: '' } }) %></template>
+    </main>
+
+    <%- include('includes/footer'); %>
 </body>
 
 </html>

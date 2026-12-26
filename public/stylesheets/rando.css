@@ -1,0 +1,446 @@
+/* Styles of the page of the walks only, after index-styles.css */
+
+:root {
+    --red: #dc3133;
+    --red-dark: #b02525;
+    /* Height of the navigation bar, which stays at the top of the window */
+    --nav: 47px;
+}
+
+.walks {
+    flex: 1 0 auto;
+    width: 100%;
+    max-width: 104rem;
+    margin: 0 auto;
+    padding: 1.5rem clamp(1rem, 3vw, 3rem) 3rem;
+}
+
+.walks h2 {
+    margin: 0 0 1.25rem;
+    font-size: 3rem;
+    text-align: left;
+}
+
+/* Themes, in pictures */
+.tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    grid-auto-rows: clamp(8.5rem, 11vw, 12rem);
+    gap: 6px;
+    list-style: none;
+}
+
+.tiles--mosaic {
+    grid-template-columns: 1.5fr 1fr 1.15fr .95fr;
+}
+
+.tiles--mosaic li:nth-child(1) {
+    grid-column: span 2;
+}
+
+.tiles--mosaic li:nth-child(3) {
+    grid-area: 1 / 4 / 3 / 5;
+}
+
+.tile {
+    position: relative;
+    display: block;
+    height: 100%;
+    overflow: hidden;
+    background: #1d5230;
+    color: #000;
+}
+
+.tile img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: opacity .2s;
+}
+
+.tile__label {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    padding: .45rem 1rem .5rem;
+    background: #fff;
+    font-size: 1.05rem;
+}
+
+.tile__label b {
+    margin-right: .35rem;
+    font-size: 1.25rem;
+}
+
+.tile:hover .tile__label {
+    background: var(--red);
+    color: #fff;
+}
+
+.tile:focus-visible {
+    outline: 5px solid #168ff9;
+    outline-offset: -5px;
+}
+
+/* The selected theme: the only picture in full colour, framed and checked */
+.tiles.has-selection .tile:not([aria-current]) img {
+    opacity: .4;
+}
+
+.tiles.has-selection .tile:not([aria-current]):hover img {
+    opacity: .8;
+}
+
+.tile[aria-current]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 6px solid var(--red);
+}
+
+.tile[aria-current] .tile__label {
+    background: var(--red);
+    color: #fff;
+}
+
+.tile[aria-current] .tile__label b::before,
+.selection__filters .chip::before {
+    content: '';
+    display: inline-block;
+    width: .4em;
+    height: .8em;
+    margin: 0 .6em .1em .15em;
+    border: solid currentColor;
+    border-width: 0 .2em .2em 0;
+    transform: rotate(40deg);
+}
+
+/* Filters */
+.filters {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .75rem 1rem;
+    margin-top: 1.25rem;
+}
+
+.filters label {
+    display: block;
+    margin-bottom: .25rem;
+    font-weight: 600;
+}
+
+.filters select,
+.filters input {
+    width: 100%;
+    height: 2.75rem;
+    padding: 0 .75rem;
+    border: 2px solid #777;
+    border-radius: 0;
+    background-color: #fff;
+    box-shadow: none;
+    color: #000;
+    font: inherit;
+    font-size: 1.05rem;
+}
+
+.filters select:focus-visible,
+.filters input:focus-visible {
+    outline: 3px solid #168ff9;
+    outline-offset: 1px;
+}
+
+.filters .is-active {
+    border-color: var(--red);
+    background-color: var(--red);
+    color: #fff;
+}
+
+.filters option {
+    background: #fff;
+    color: #000;
+}
+
+.themes-links {
+    columns: 14rem;
+    margin: .5rem 0 1rem 1.25rem;
+}
+
+/* What is shown: stays visible above the list */
+.selection {
+    position: sticky;
+    top: var(--nav);
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1rem;
+    min-height: 4rem;
+    margin-top: 1rem;
+    padding: .5rem 0;
+    background: #fff;
+    scroll-margin-top: var(--nav);
+}
+
+.selection__count {
+    font-size: 1.5rem;
+    font-weight: 600;
+}
+
+.selection__filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    list-style: none;
+}
+
+.selection__filters .chip {
+    display: inline-flex;
+    align-items: center;
+    padding: .45rem .8rem;
+    border-color: var(--red);
+    background: var(--red);
+    color: #fff;
+    font-weight: 600;
+    text-align: left;
+}
+
+.selection__filters .chip:hover {
+    background: var(--red-dark);
+}
+
+/* Cross at the end of the chip: it removes the filter */
+.selection__filters .chip::after {
+    content: '';
+    flex: none;
+    width: .8em;
+    height: .8em;
+    margin-left: .7em;
+    background: currentColor;
+    clip-path: polygon(12% 0, 50% 38%, 88% 0, 100% 12%, 62% 50%, 100% 88%, 88% 100%, 50% 62%, 12% 100%, 0 88%, 38% 50%, 0 12%);
+}
+
+.walks .action-btn {
+    border-radius: 0;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* Map and list */
+.results {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 46%);
+    gap: 1.5rem;
+    align-items: start;
+}
+
+.results__map {
+    position: sticky;
+    top: calc(var(--nav) + 4.5rem);
+    order: 1;
+}
+
+.results .map {
+    height: calc(100vh - var(--nav) - 10.5rem);
+    min-height: 20rem;
+    margin-bottom: .5rem;
+    background: #dfe8cf;
+}
+
+.map-message {
+    padding: 1.5rem;
+}
+
+.results .ol-attribution {
+    height: auto;
+    font-size: .8rem;
+}
+
+.popover {
+    position: relative;
+    width: max-content;
+    max-width: min(20rem, 70vw);
+    padding: .5rem .9rem .65rem;
+    border: 2px solid #000;
+    background: #fff;
+    line-height: 1.3;
+}
+
+.popover::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: -9px;
+    width: 14px;
+    height: 14px;
+    margin-left: -7px;
+    border: solid #000;
+    border-width: 0 2px 2px 0;
+    background: #fff;
+    transform: rotate(45deg);
+}
+
+.popover h3 {
+    margin: 0;
+    font-size: 1rem;
+    text-align: left;
+}
+
+.popover a {
+    color: var(--red-dark);
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+.walk-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+    gap: .75rem;
+    list-style: none;
+}
+
+.walk-cards.is-loading {
+    opacity: .4;
+}
+
+.walk-card {
+    position: relative;
+    padding: .9rem 1rem 1rem;
+    border: 1px solid rgba(0, 0, 0, .2);
+    background: #fff;
+}
+
+.walk-card:hover {
+    border-color: var(--red);
+    box-shadow: 0 0 0 1px var(--red);
+}
+
+.walk-card h3 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: left;
+    overflow-wrap: break-word;
+}
+
+.walk-card__title {
+    color: #000;
+}
+
+.walk-card:hover .walk-card__title {
+    color: var(--red-dark);
+    text-decoration: underline;
+}
+
+/* The whole card opens the walk */
+.walk-card__title::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+}
+
+.walk-card__title:focus-visible {
+    outline: none;
+}
+
+.walk-card__title:focus-visible::after {
+    outline: 3px solid #168ff9;
+}
+
+.walk-card__facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .75rem;
+    margin: .3rem 0;
+}
+
+.walk-card__description {
+    display: -webkit-box;
+    margin-top: .4rem;
+    overflow: hidden;
+    color: #444;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+}
+
+#show-more {
+    display: block;
+    width: 100%;
+    margin-top: .75rem;
+    padding: .9rem;
+}
+
+@media (max-width: 1000px) {
+    .results {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .results__map {
+        position: static;
+        order: 0;
+    }
+
+    .results .map {
+        height: 55vh;
+    }
+
+    .filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* The navigation becomes a menu button */
+@media (max-width: 850px) {
+    :root {
+        --nav: 31px;
+    }
+}
+
+@media (max-width: 700px) {
+    .walks h2 {
+        font-size: 2rem;
+    }
+
+    .tiles {
+        grid-auto-rows: 7.5rem;
+    }
+
+    .tiles--mosaic {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .tiles--mosaic li:nth-child(3) {
+        grid-area: 2 / 2 / 4 / 3;
+    }
+
+    .tile__label {
+        padding: .25rem .6rem .35rem;
+        font-size: .9rem;
+        line-height: 1.2;
+    }
+
+    .tile__label b {
+        display: block;
+        margin: 0;
+        font-size: 1.05rem;
+    }
+
+    /* With one filter, its chip already has a cross */
+    .selection__filters:has(li:only-child) + .action-btn {
+        display: none;
+    }
+
+    .selection__count {
+        font-size: 1.2rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tile img {
+        transition: none;
+    }
+}

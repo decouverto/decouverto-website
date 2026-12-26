@@ -1,7 +1,7 @@
 // Builds the front-end files.
 //   node scripts/build.mjs                minified files, for production
 //   node scripts/build.mjs --watch        readable files, rebuilt and reloaded on each change
-//   node scripts/build.mjs --only=index   a single target: a bundle name, "css", "license" or "pdfjs"
+//   node scripts/build.mjs --only=home    a single target: a bundle name, "css", "license" or "pdfjs"
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -18,12 +18,12 @@ const watch = process.argv.includes('--watch');
 const only = process.argv.find(arg => arg.startsWith('--only='))?.slice('--only='.length);
 
 // public/javascripts/<name>/index.js -> public/javascripts/<name>/build.js
-const bundles = ['index', 'nav', 'walks', 'preview', 'gpx-download', 'chansons', 'documents', 'admin'];
+const bundles = ['home', 'nav', 'rando', 'preview', 'gpx-download', 'chansons', 'documents', 'admin'];
 // public/javascripts/<name>/index.mjs -> public/javascripts/<name>/build.js
 // Not build.mjs: the Caddy of the server would send it as text/plain, and browsers refuse such a module
 const modules = ['document-viewer', 'pdf-cover'];
 // public/stylesheets/<name>.css -> public/stylesheets/<name>.min.css
-const stylesheets = ['index-styles', 'admin-styles'];
+const stylesheets = ['index-styles', 'home', 'rando', 'admin-styles'];
 
 const cssTargets = browserslistToTargets(browserslist());
 
