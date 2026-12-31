@@ -12,6 +12,16 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Découverto">
+    <%# The theme of the settings (javascripts/app/settings.js), before anything is drawn: no flash of the other one %>
+    <script>
+        try {
+            var theme = JSON.parse(localStorage.getItem('app-reglages')).theme;
+            if (theme === 'light' || theme === 'dark') {
+                document.documentElement.dataset.theme = theme;
+                document.querySelector('meta[name="color-scheme"]').content = theme;
+            }
+        } catch (err) { /* nothing chosen yet, or storage blocked: the theme of the phone */ }
+    </script>
     <link rel="manifest" href="/manifest.json">
     <link rel="icon" href="/favicon.ico" type="image/x-icon">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">

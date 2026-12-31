@@ -3,11 +3,12 @@
 var mapSources = require('../shared/map-sources.js');
 
 var COLOURS = { '#341f97': 'Violet', '#EA2027': 'Rouge', '#FC427B': 'Rose', '#25CCF7': 'Cyan' };
+var THEMES = { auto: 'Automatique', light: 'Clair', dark: 'Sombre' };
 // In the order of the settings
 var BACKGROUNDS = ['topo', 'osm', 'cyclosm', 'thunderforest'].filter(function (id) { return mapSources[id]; });
 // Used for the download when the chosen background cannot be downloaded
 var DOWNLOAD_BACKGROUND = 'topo';
-var DEFAULTS = { background: 'topo', colour: '#341f97', hasArrow: true, isScreenOn: true };
+var DEFAULTS = { background: 'topo', colour: '#341f97', hasArrow: true, isScreenOn: true, theme: 'auto' };
 // "app-": the site shares the same storage
 var SETTINGS = 'app-reglages';
 var PROGRESS = 'app-balade-en-cours';
@@ -32,17 +33,26 @@ function write(key, value) {
 var settings = Object.assign({}, DEFAULTS, read(SETTINGS));
 if (BACKGROUNDS.indexOf(settings.background) === -1) settings.background = DEFAULTS.background;
 if (!COLOURS[settings.colour]) settings.colour = DEFAULTS.colour;
+if (!THEMES[settings.theme]) settings.theme = DEFAULTS.theme;
+
+// views/app.ejs does the same when the app opens, before this script is there
+function showTheme() {
+    if (settings.theme === 'auto') delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = settings.theme;
+}
 
 // { id, title, along, heard: [indexes of points], sound: { point, time } }
 var progress = read(PROGRESS);
 
 module.exports = {
     COLOURS: COLOURS,
+    THEMES: THEMES,
     BACKGROUNDS: BACKGROUNDS,
     get: function (name) { return settings[name]; },
     set: function (name, value) {
         settings[name] = value;
         write(SETTINGS, settings);
+        if (name === 'theme') showTheme();
     },
     getDownloadBackground: function () {
         return mapSources[settings.background].offline ? settings.background : DOWNLOAD_BACKGROUND;

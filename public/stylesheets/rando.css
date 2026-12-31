@@ -3,7 +3,7 @@
 :root {
     --red: #dc3133;
     --red-dark: #b02525;
-    /* The app changes these ones in its dark theme */
+    /* The app has its own values for these ones: see app.css */
     --surface: #fff;
     --text: #000;
     --text-soft: #444;

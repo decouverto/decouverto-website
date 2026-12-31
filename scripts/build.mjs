@@ -14,7 +14,7 @@ import { gzipSync } from 'node:zlib';
 import browserslist from 'browserslist';
 import * as esbuild from 'esbuild';
 import { minify as minifyHtml } from 'html-minifier-terser';
-import { browserslistToTargets, bundle } from 'lightningcss';
+import { browserslistToTargets, bundle, Features } from 'lightningcss';
 
 const require = createRequire(import.meta.url);
 process.chdir(fileURLToPath(new URL('..', import.meta.url)));
@@ -134,7 +134,8 @@ function buildCss(name) {
     const { code, warnings } = bundle({
         filename: file,
         minify: !watch,
-        targets: cssTargets
+        targets: cssTargets,
+        include: Features.LightDark // light-dark() is too recent for many phones
     });
     for (const { message, loc } of warnings) console.warn(`${loc.filename}:${loc.line}: ${message}`);
     fs.writeFileSync(`public/stylesheets/${name}.min.css`, code);

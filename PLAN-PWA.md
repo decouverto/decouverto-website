@@ -128,7 +128,7 @@ Portée : `/app/`. Il ne contrôle donc aucune page publique du site.
 - Conçus pour une largeur de 360 à 430 px. Sur ordinateur, le contenu reste centré, et la carte prend toute la largeur.
 - Barre d'onglets en bas : Accueil, Balades, Réglages, Informations. Elle disparaît sur la carte, qui occupe tout l'écran.
 - Boutons d'au moins 48 px, atteignables au pouce, lisibles en plein soleil. Encoches et barre système respectées.
-- Thèmes clair et sombre, selon le téléphone. Le fond de carte ne change pas.
+- Thèmes clair et sombre : celui du téléphone par défaut, ou celui choisi dans les réglages. Le fond de carte ne change pas.
 - La coquille reste légère : OpenLayers n'est lu qu'à l'ouverture d'une carte, mais il est mis en cache juste après le premier affichage.
 
 ---
@@ -272,7 +272,7 @@ SVG, avec le module partagé `elevation.js` : altitudes lissées, couleur selon 
 
 ### 5.4 Partage de position et réglages
 - Partage : même message que l'application native, avec `navigator.share`. À défaut, le texte est copié.
-- Réglages : fond de carte, couleur du tracé (violet, rouge, rose, cyan), flèche, écran allumé, espace occupé par balade, suppression d'une ou de toutes les balades après confirmation. Changer de fond vaut pour les prochains téléchargements ; chaque balade garde le sien.
+- Réglages : apparence (automatique, claire, sombre), fond de carte, couleur du tracé (violet, rouge, rose, cyan), flèche, écran allumé, espace occupé par balade, suppression d'une ou de toutes les balades après confirmation. Changer de fond vaut pour les prochains téléchargements ; chaque balade garde le sien.
 
 ---
 

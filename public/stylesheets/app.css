@@ -17,6 +17,7 @@
     font-display: swap;
 }
 
+/* The theme of the phone, or the one of the settings (data-theme). Each colour that changes is light-dark(light, dark) */
 :root {
     color-scheme: light dark;
     --red-dark: #b5272b;
@@ -25,30 +26,29 @@
     --meadow: #b8e994;
     --granite: #3b3b3b;
     --position: #168ff9;
-    --page: #fff;
-    --border: #000;
-    --post: #3b3b3b;
-    --danger: #b02525;
+    --page: light-dark(#fff, #242424);
+    --surface: light-dark(#fff, #333);
+    --text: light-dark(#000, #fff);
+    --text-soft: light-dark(#444, #d0d0d0);
+    --soft: light-dark(#f1f1f1, #3b3b3b);
+    --button: light-dark(#f6f6f6, #3b3b3b);
+    --line: light-dark(#cacaca, #666);
+    --link: light-dark(#b5272b, #ff9d97);
+    --border: light-dark(#000, #aaa);
+    --post: light-dark(#3b3b3b, #777);
+    --danger: light-dark(#b02525, #ff9d97);
     --nav: env(safe-area-inset-top);
     /* Height of what stays at the bottom, set by javascripts/app/dock.js */
     --dock: 4rem;
     --title: Grenze, Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-    :root {
-        --page: #242424;
-        --surface: #333;
-        --text: #fff;
-        --text-soft: #d0d0d0;
-        --soft: #3b3b3b;
-        --button: #3b3b3b;
-        --line: #666;
-        --link: #ff9d97;
-        --border: #aaa;
-        --post: #777;
-        --danger: #ff9d97;
-    }
+:root[data-theme="light"] {
+    color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
 }
 
 * {

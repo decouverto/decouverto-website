@@ -77,6 +77,11 @@ function showStorage() {
 
 function show() {
     dom.fill(content, [
+        h('fieldset', null, h('legend', null, 'Apparence'),
+            Object.keys(settings.THEMES).map(function (theme) {
+                return createChoice('theme', theme, settings.THEMES[theme], theme === 'auto' ? 'Comme le téléphone' : null);
+            })
+        ),
         h('fieldset', null, h('legend', null, 'Fond de carte'),
             h('p', null, 'Pour les prochains téléchargements. Les balades déjà sur le téléphone gardent leur carte.'),
             settings.BACKGROUNDS.map(function (id) {
