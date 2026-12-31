@@ -154,6 +154,7 @@ function showState() {
     dom.fill(view.action, [
         main,
         text && h('p', { class: 'action__text', role: 'status' }, text),
+        view.directions,
         state.isReady && createReady(),
         h('div', { class: 'action__more' },
             state.isReady && (state.hasUpdate || state.name === 'incomplete' || state.name === 'interrupted') && !isMoving && navigator.onLine && button('download', 'Mettre à jour', download),
@@ -218,6 +219,7 @@ function render(info) {
         info: info,
         key: null,
         action: h('div', { class: 'action' }),
+        directions: info.latitude !== null && h('a', { class: 'button', href: 'https://www.google.com/maps/dir/?api=1&destination=' + info.latitude + ',' + info.longitude, target: '_blank', rel: 'noopener' }, icon('car'), 'Aller au départ'),
         remove: h('button', { type: 'button', class: 'button button--danger', onclick: remove, hidden: true }, icon('trash'), 'Supprimer du téléphone')
     };
     var facts = h('ul', { class: 'facts' },
@@ -237,7 +239,6 @@ function render(info) {
         profile,
         stops,
         h('div', { class: 'buttons' },
-            info.latitude !== null && h('a', { class: 'button', href: 'https://www.google.com/maps/dir/?api=1&destination=' + info.latitude + ',' + info.longitude, target: '_blank', rel: 'noopener' }, icon('car'), 'Aller au départ'),
             button('share', 'Partager cette balade', function () { share({ title: info.title, text: info.title, url: 'https://decouverto.fr/rando/' + id }); }),
             view.remove
         ),
