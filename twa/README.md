@@ -37,7 +37,7 @@ Copy `app.js` and `twa/assetlinks.json` to the server, then restart the site. Ch
 Then send the `.apk` to the phone and open it to install it. **If an address bar shows at the top, Android did not find the key**: check the address above, uninstall the app and install it again.
 
 To try, with this app:
-- position on the map, which the app asks for itself;
+- position on the map: Chrome asks for it, as on the site;
 - a walk downloaded, then opened in airplane mode;
 - sound with the screen locked;
 - the "back" button of Android.
@@ -55,5 +55,8 @@ Only for a change of `twa-manifest.json` (name, icon, colours), or when the Play
 ## Settings that are not obvious
 
 - `fullScopeUrl`: only the links to `/app/` open in the app. Without it, every link to `decouverto.fr` would.
-- `locationDelegation`: the app asks for the position itself, instead of Chrome. It goes through the service that `enableNotifications` turns on: keep both, although the app sends no notification.
+- `locationDelegation`: **leave it off**, although Bubblewrap advises it. Chrome then gives the position itself, as on the site. When it is on:
+  - Chrome looks for the app with the address `https://decouverto.fr/`, which `fullScopeUrl` leaves out, and never gives the position;
+  - from Android 14, the window that asks for the permission is blocked ([android-browser-helper#499](https://github.com/GoogleChrome/android-browser-helper/issues/499));
+  - the position stops for good the first time the phone loses it, under trees for example.
 - `backgroundColor`: the red of the icon, so that its edges do not show when the app starts.

@@ -6,8 +6,8 @@
     "webManifestUrl": "https://decouverto.fr/manifest.json",
     "name": "Découverto",
     "launcherName": "Découverto",
-    "appVersion": "1.0.0",
-    "appVersionCode": 1,
+    "appVersion": "1.0.1",
+    "appVersionCode": 2,
     "display": "standalone",
     "orientation": "portrait",
     "themeColor": "#DC3133",
@@ -20,10 +20,10 @@
     "iconUrl": "https://decouverto.fr/icons/512.png",
     "maskableIconUrl": "https://decouverto.fr/icons/maskable-512.png",
     "splashScreenFadeOutDuration": 300,
-    "enableNotifications": true,
+    "enableNotifications": false,
     "features": {
         "locationDelegation": {
-            "enabled": true
+            "enabled": false
         }
     },
     "fallbackType": "customtabs",
