@@ -74,6 +74,8 @@ sudo docker exec -it decouverto-website-website-1 sh -c "npm run build"
 ```
 Without Docker: `npm install`, then `npm run build`. Add `-- --only=<name>` to build a single target (`home`, `rando`, `admin`, `css`...).
 
+**At each update, build first, then restart the site.** Pages link their scripts and stylesheets with a hash of their content (`?v=...`, see `libs/asset-url.js`), so that browsers download those that have changed. The site computes these hashes once, after it starts.
+
 While editing, `npm run code` restarts the server, rebuilds and reloads the browser on each change, on port 3000.
 
 ## Web app

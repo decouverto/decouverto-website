@@ -2,7 +2,7 @@
 <html>
 <head>
   <title>Découverto | Administration</title>
-  <link rel="stylesheet" href="/stylesheets/admin-styles.min.css" />
+  <link rel="stylesheet" href="<%= asset('/stylesheets/admin-styles.min.css') %>" />
   <link rel="manifest" href="/manifest.json">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 </head>
@@ -25,8 +25,8 @@
       <a href="/admin/logout"><i class="icon-power"></i> Se déconnecter</a>
     </p>
   </div>
-  <script type="text/javascript" src="/javascripts/admin/build.js"></script>
-  <script type="module" src="/javascripts/pdf-cover/build.js"></script>
+  <script type="text/javascript" src="<%= asset('/javascripts/admin/build.js') %>"></script>
+  <script type="module" src="<%= asset('/javascripts/pdf-cover/build.js') %>"></script>
 </body>
 
 </html>

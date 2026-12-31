@@ -4,7 +4,7 @@
 <head>
     <title>Découverto | <%= title %>
     </title>
-    <link rel="stylesheet" href="/stylesheets/index-styles.min.css" />
+    <link rel="stylesheet" href="<%= asset('/stylesheets/index-styles.min.css') %>" />
     <link rel="manifest" href="/manifest.json">
     <link href="/favicon.ico" rel="shortcut icon" type="image/x-icon">
     <meta name="theme-color" content="#dc3133">
@@ -55,7 +55,7 @@
                 <% } %>
         </section>
         <%- include('includes/footer'); %>
-            <script type="text/javascript" src="/javascripts/nav/build.js"></script>
+            <script type="text/javascript" src="<%= asset('/javascripts/nav/build.js') %>"></script>
             <script type="text/javascript">
                 Array.prototype.slice.call(document.getElementsByClassName('walks')).sort(function (ea, eb) {
                     var a = ea.getElementsByClassName('title')[0].innerHTML.trim();

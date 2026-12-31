@@ -51,6 +51,8 @@ const appFiles = [
 // Bytes, compressed, for the page of the app, its styles and its script: it must stay fast to open
 const appBudget = 60000;
 
+const assetUrl = require('../libs/asset-url.js');
+
 const cssTargets = browserslistToTargets(browserslist());
 
 // The version is in the path, so that a browser never mixes a cached library with a newer worker
@@ -90,7 +92,10 @@ function bundleOptions(name) {
             'process.env.NODE_ENV': '"production"',
             global: 'window',
             __THUNDERFOREST_KEY__: JSON.stringify(process.env.THUNDERFOREST_KEY || ''),
-            __SERVICE_WORKER__: String(hasWorker)
+            __SERVICE_WORKER__: String(hasWorker),
+            // These two are not built: their hash is known from the start
+            __OL_SCRIPT__: JSON.stringify(assetUrl('/javascripts/ol.js')),
+            __OL_STYLES__: JSON.stringify(assetUrl('/stylesheets/ol.css'))
         },
         logLevel: 'warning'
     };
@@ -148,7 +153,8 @@ async function buildLicense() {
 
 // public/javascripts/app/sw.js -> public/app/sw.js, with the list of the files of the app and the hash of their content
 async function buildWorker() {
-    const page = await require('ejs').renderFile('views/app.ejs', { ...require('../libs/app-shell.js') });
+    // Without the hashes of libs/asset-url.js: the content of these files is already in the hash below
+    const page = await require('ejs').renderFile('views/app.ejs', { ...require('../libs/app-shell.js'), asset: url => url });
     const contents = [Buffer.from(page), ...appFiles.map(file => fs.readFileSync(`public${file}`))];
     const source = fs.readFileSync('public/javascripts/app/sw.js', 'utf8');
     const hash = crypto.createHash('sha1').update(source);

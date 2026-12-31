@@ -110,7 +110,7 @@ Portée : `/app/`. Il ne contrôle donc aucune page publique du site.
 | `/walks/<id>/...` | Cache de la balade s'il existe, sinon réseau |
 | Tout le reste | Réseau |
 
-**Mise à jour.** La consigne du projet interdit les paramètres de version dans les adresses (`?v=2`), alors que Caddy fait garder les scripts trois jours par le navigateur. Donc :
+**Mise à jour.** Caddy fait garder les scripts et les styles trois jours par le navigateur. Les pages les demandent donc avec l'empreinte de leur contenu (`?v=...`, [libs/asset-url.js](libs/asset-url.js)). Le service worker garde les fichiers d'une seule version, et ignore ce paramètre :
 - le build écrit dans `sw.js` la liste des fichiers de la coquille et **l'empreinte de leur contenu**. Un changement modifie `sw.js`, ce qui déclenche la mise à jour ;
 - l'installation relit chaque fichier avec `cache: 'reload'`, pour ne pas reprendre une ancienne copie ;
 - `sw.js` est envoyé avec `Cache-Control: no-cache` ;

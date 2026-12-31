@@ -3,7 +3,7 @@
 
 <head>
     <title>Découverto | Chansons</title>
-    <link rel="stylesheet" href="/stylesheets/index-styles.min.css" />
+    <link rel="stylesheet" href="<%= asset('/stylesheets/index-styles.min.css') %>" />
     <link rel="manifest" href="/manifest.json">
     <link href="/favicon.ico" rel="shortcut icon" type="image/x-icon">
     <meta name="theme-color" content="#dc3133">
@@ -92,7 +92,7 @@
             </div>
         </section>
         <%- include('includes/footer'); %>
-            <script type="text/javascript" src="/javascripts/chansons/build.js"></script>
+            <script type="text/javascript" src="<%= asset('/javascripts/chansons/build.js') %>"></script>
 </body>
 
 </html>

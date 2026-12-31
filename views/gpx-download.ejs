@@ -4,14 +4,14 @@
 <head>
     <title>Découverto | <%= walk.title %>
     </title>
-    <link rel="stylesheet" href="/stylesheets/index-styles.min.css" />
+    <link rel="stylesheet" href="<%= asset('/stylesheets/index-styles.min.css') %>" />
     <link rel="manifest" href="/manifest.json">
     <link href="/favicon.ico" rel="shortcut icon" type="image/x-icon">
     <meta name="theme-color" content="#dc3133">
     <meta name="msapplication-navbutton-color" content="#dc3133">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="/stylesheets/ol.css" type="text/css">
-    <link rel="stylesheet" href="/stylesheets/ign.css" type="text/css">
+    <link rel="stylesheet" href="<%= asset('/stylesheets/ol.css') %>" type="text/css">
+    <link rel="stylesheet" href="<%= asset('/stylesheets/ign.css') %>" type="text/css">
     <meta name="robots" content="noindex, follow">
     <meta charset="utf-8">
     <meta name="description" itemprop="description" content="<%= walk.description %>">
@@ -64,8 +64,8 @@
                         <a href="/rando/<%=walk.id%>" class="big-btn">Revenir à la carte</a>
         </section>
         <%- include('includes/footer'); %>
-            <script type="text/javascript" src="/javascripts/nav/build.js"></script>
-            <script type="text/javascript" src="/javascripts/gpx-download/build.js"></script>
+            <script type="text/javascript" src="<%= asset('/javascripts/nav/build.js') %>"></script>
+            <script type="text/javascript" src="<%= asset('/javascripts/gpx-download/build.js') %>"></script>
 </body>
 
 </html>

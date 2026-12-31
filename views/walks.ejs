@@ -5,8 +5,8 @@
     <meta charset="utf-8">
     <title>Découverto | Randonnées</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="/stylesheets/index-styles.min.css" />
-    <link rel="stylesheet" href="/stylesheets/rando.min.css" />
+    <link rel="stylesheet" href="<%= asset('/stylesheets/index-styles.min.css') %>" />
+    <link rel="stylesheet" href="<%= asset('/stylesheets/rando.min.css') %>" />
     <link rel="preload" href="/rando/liste.json" as="fetch" crossorigin>
     <link rel="manifest" href="/manifest.json">
     <link href="/favicon.ico" rel="shortcut icon" type="image/x-icon">
@@ -22,8 +22,8 @@
     <meta name="og:locale" content="fr_FR">
     <meta name="fb:admins" content="1803338833217763">
     <meta name="og:type" content="website">
-    <script src="/javascripts/nav/build.js" defer></script>
-    <script src="/javascripts/rando/build.js" defer></script>
+    <script src="<%= asset('/javascripts/nav/build.js') %>" defer></script>
+    <script src="<%= asset('/javascripts/rando/build.js') %>" defer></script>
 </head>
 
 <body>

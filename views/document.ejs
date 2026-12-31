@@ -3,7 +3,7 @@
 
 <head>
     <title>Découverto | <%= document.title %></title>
-    <link rel="stylesheet" href="/stylesheets/index-styles.min.css" />
+    <link rel="stylesheet" href="<%= asset('/stylesheets/index-styles.min.css') %>" />
     <link rel="manifest" href="/manifest.json">
     <link href="/favicon.ico" rel="shortcut icon" type="image/x-icon">
     <meta name="theme-color" content="#dc3133">
@@ -69,10 +69,10 @@
             data-downloadable="<%= document.downloadable %>" allowfullscreen hidden></iframe>
         <%# No footer: the page is as tall as the window, so that only the document scrolls %>
         <%- include('includes/license-warning'); %>
-            <script type="text/javascript" src="/javascripts/nav/build.js"></script>
+            <script type="text/javascript" src="<%= asset('/javascripts/nav/build.js') %>"></script>
             <script type="text/javascript">function showFallback() { document.getElementById('document-fallback').hidden = false; }</script>
             <script nomodule>showFallback();</script>
-            <script type="module" src="/javascripts/document-viewer/build.js" onerror="showFallback()"></script>
+            <script type="module" src="<%= asset('/javascripts/document-viewer/build.js') %>" onerror="showFallback()"></script>
 </body>
 
 </html>

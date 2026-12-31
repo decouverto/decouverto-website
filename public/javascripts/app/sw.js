@@ -48,6 +48,7 @@ self.addEventListener('message', function (event) {
     if (event.data === 'mettre-a-jour') self.skipWaiting();
 });
 
+// path: without ?v=..., since this cache only holds the files of one version
 async function answerShell(path, request) {
     var res = await (await caches.open(SHELL)).match(path, { ignoreVary: true });
     return res || fetch(request);

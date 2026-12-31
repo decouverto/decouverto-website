@@ -7,6 +7,7 @@ var serveIndex = require('serve-index');
 var compress = require('compression');
 var minifyTemplate = require('express-beautify').minify;
 var db = require('./libs/db.js');
+var assetUrl = require('./libs/asset-url.js');
 
 var passport = require('passport');
 var hash = require('password-hash-and-salt');
@@ -21,6 +22,7 @@ var app = express();
 
 app.set('views', path.join(__dirname, 'views'));
 app.set('view engine', 'ejs');
+app.locals.asset = assetUrl;
 
 app.use(favicon(path.join(__dirname, 'public', 'favicon.ico')));
 app.use(express.json());

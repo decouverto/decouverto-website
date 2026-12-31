@@ -6,6 +6,7 @@ var auth = require('../policies/auth.js');
 var cache = require('../libs/template-cache.js');
 var getHomePage = require('../libs/home-page.js');
 var marks = require('../libs/text-marks.js');
+var assetUrl = require('../libs/asset-url.js');
 
 router.use(auth);
 router.use(function (req, res, next) {
@@ -38,7 +39,7 @@ router.get('/page', function (req, res, next) {
 /* The page of the texts screen of the admin: GET with the saved texts, POST with those being edited, which are not saved */
 function sendDraft(req, res, next) {
     renderHome(req, res, next, function (html) {
-        res.send(marks.toElements(html).replace('</head>', '<link rel="stylesheet" href="/stylesheets/home-editor.min.css"></head>'));
+        res.send(marks.toElements(html).replace('</head>', '<link rel="stylesheet" href="' + assetUrl('/stylesheets/home-editor.min.css') + '"></head>'));
     }, req.body || {});
 }
 router.get('/draft', sendDraft);
