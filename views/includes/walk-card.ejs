@@ -1,3 +1,4 @@
+<% var openLabel = isNewTab ? 'Ouvrir le détail' : 'Ouvrir'; -%>
 <li class="walk-card">
     <h3><a class="walk-card__title" href="/rando/<%= walk.id %>"<%- isNewTab ? ' target="_blank"' : '' %>><%= walk.title %></a></h3>
     <p class="walk-card__facts"><b><%= walk.km %></b><span class="badge"<%= walk.isCommented ? '' : ' hidden' %>>Balade commentée</span></p>
@@ -6,7 +7,7 @@
     <p>Thème : <span class="walk-card__theme"><%= walk.theme %></span></p>
     <p class="walk-card__description"><%= walk.description %></p>
     <div class="walk-card__actions">
-        <a class="walk-card__open" href="/rando/<%= walk.id %>"<%- isNewTab ? ' target="_blank"' : '' %> aria-label="Ouvrir le détail : <%= walk.title %>"><svg aria-hidden="true"><use href="#icon-open"/></svg>Ouvrir le détail</a>
+        <a class="walk-card__open" href="/rando/<%= walk.id %>"<%- isNewTab ? ' target="_blank"' : '' %> aria-label="<%= openLabel %> : <%= walk.title %>"><svg aria-hidden="true"><use href="#icon-open"/></svg><%= openLabel %></a>
         <button class="walk-card__map" type="button" data-walk="<%= walk.id %>" aria-pressed="false" aria-label="Voir sur la carte : <%= walk.title %>"<%= walk.isLocated ? '' : ' hidden' %>><svg aria-hidden="true"><use href="#icon-pin"/></svg>Voir sur la carte</button>
     </div>
 </li>

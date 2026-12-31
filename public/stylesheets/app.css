@@ -988,6 +988,16 @@ fieldset > p {
     order: -1;
 }
 
+/* Two short columns on the smallest phones */
+@media (max-width: 350px) {
+    .filters .filters__around,
+    .filters .filters__downloaded {
+        gap: .3rem;
+        padding-inline: .3rem;
+        font-size: .9rem;
+    }
+}
+
 .filters .filters__more {
     grid-column: 1 / -1;
     height: 2.75rem;
@@ -1087,11 +1097,6 @@ fieldset > p {
 .walk-card__actions > * {
     min-height: 3rem;
     text-decoration: none;
-}
-
-/* The card already does it */
-.walk-card__open {
-    display: none;
 }
 
 .popover {

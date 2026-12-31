@@ -130,7 +130,7 @@ module.exports = function (options) {
         card.querySelector('.walk-card__description').textContent = walk.description;
         var open = card.querySelector('.walk-card__open');
         open.href = address;
-        open.setAttribute('aria-label', 'Ouvrir le détail : ' + walk.title);
+        open.setAttribute('aria-label', open.textContent.trim() + ' : ' + walk.title);
         var show = card.querySelector('.walk-card__map');
         show.dataset.walk = walk.id;
         show.setAttribute('aria-label', 'Voir sur la carte : ' + walk.title);
