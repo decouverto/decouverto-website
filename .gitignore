@@ -3,6 +3,9 @@ public/javascripts/*/build.js
 public/app/
 public/vendor/
 public/stylesheets/*.min.css
+twa/*.apk
+twa/*.aab
+*.keystore
 walks/*
 !walks/.gitkeep
 .env

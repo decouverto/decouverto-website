@@ -53,6 +53,11 @@ if (app.get('env') === 'development') {
 // Before the static files, which browsers keep for days: the page of the app and its service worker must stay up to date
 app.use('/app', require('./routes/app'));
 
+// Tells Android that the app made in twa/ belongs to this site: without it, the app shows an address bar
+app.get('/.well-known/assetlinks.json', function (req, res) {
+    res.sendFile(path.join(__dirname, 'twa', 'assetlinks.json'));
+});
+
 // Unknown to this version of Express
 express.static.mime.define({ 'image/avif': ['avif'] });
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: 259200000, immutable: false }));

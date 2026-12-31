@@ -486,6 +486,7 @@ Aucune avant les essais sur téléphone.
 | `public/manifest.json`, `public/icons/`, `public/images/app/` | Modifiés ; captures d'écran de l'application |
 | `public/javascripts/rando/index.js`, `preview/index.js`, `home/nearby.js`, `shared/walks-map.js`, `views/walks.ejs` | Modifiés : utilisent le code partagé |
 | `public/javascripts/plotly.js`, `preview/get-json.js` | Supprimés |
+| `twa/` | Nouveau : application Android qui ouvre `/app/` en plein écran, voir [twa/README.md](twa/README.md) |
 | `views/preview.ejs` | Modifié : profil partagé. Phase 7 : bouton vers l'application |
 | `views/install-doc.ejs`, `views/includes/nav-bar.ejs` | Phase 7 : liens vers l'application |
 | `bin/decouverto-website`, `tasks/send-stats.js`, `public/regles-de-confidentialite.html` | Phase 7 : statistiques, confidentialité |

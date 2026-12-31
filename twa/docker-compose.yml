@@ -1,0 +1,21 @@
+# Makes the Android app: see README.md.
+# The image, by Google, holds Bubblewrap, Java and the Android SDK
+name: decouverto-twa
+services:
+  twa:
+    image: ghcr.io/googlechromelabs/bubblewrap:1.28.1
+    entrypoint: ["node", "/twa/run.mjs"]
+    environment:
+      # Asked for when they are not set
+      - BUBBLEWRAP_KEYSTORE_PASSWORD
+      - BUBBLEWRAP_KEY_PASSWORD
+    volumes:
+      - .:/twa
+      # The signing key stays out of the repository
+      - ~/.decouverto-twa:/key
+      # Kept from one build to the next: downloads, and the answer to the licence of the Android SDK
+      - sdk:/root/.bubblewrap
+      - gradle:/root/.gradle
+volumes:
+  sdk:
+  gradle:

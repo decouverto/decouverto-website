@@ -84,6 +84,10 @@ While editing, `npm run code` restarts the server, rebuilds and reloads the brow
 
 `npm run code` leaves the service worker out, because it would hide your changes. To try it while editing: `npm run serve -- --sw`. Position and service worker need HTTPS, except on `localhost`.
 
+## Android app
+
+`twa/` makes an Android app that opens `/app/` in full screen, for the Play Store: see `twa/README.md`.
+
 ## Texts and files
 
 The texts of the home page are in `metas.json` (`home_...`): change them in the admin, or in the file before starting the server. `libs/metas-defaults.js` gives the first value of each text, and the server adds the missing ones to the file when it starts. To add a text, also write it in the page with `text('home_...')`, and in the list of the admin: `public/javascripts/admin/site-texts.js`. The home page and the list of walks are generated again every 30 minutes: `/admin/preview/` shows the home page as it will be, without waiting.

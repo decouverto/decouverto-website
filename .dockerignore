@@ -7,4 +7,7 @@ documents
 books
 songs
 tmp
+twa/*.apk
+twa/*.aab
+twa/*.keystore
 .env

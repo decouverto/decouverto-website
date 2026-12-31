@@ -1,0 +1,35 @@
+{
+    "packageId": "fr.decouverto.twa",
+    "host": "decouverto.fr",
+    "startUrl": "/app/",
+    "fullScopeUrl": "https://decouverto.fr/app/",
+    "webManifestUrl": "https://decouverto.fr/manifest.json",
+    "name": "Découverto",
+    "launcherName": "Découverto",
+    "appVersion": "1.0.0",
+    "appVersionCode": 1,
+    "display": "standalone",
+    "orientation": "portrait",
+    "themeColor": "#DC3133",
+    "themeColorDark": "#DC3133",
+    "navigationColor": "#3B3B3B",
+    "navigationColorDark": "#3B3B3B",
+    "navigationDividerColor": "#3B3B3B",
+    "navigationDividerColorDark": "#3B3B3B",
+    "backgroundColor": "#FD0002",
+    "iconUrl": "https://decouverto.fr/icons/512.png",
+    "maskableIconUrl": "https://decouverto.fr/icons/maskable-512.png",
+    "splashScreenFadeOutDuration": 300,
+    "enableNotifications": true,
+    "features": {
+        "locationDelegation": {
+            "enabled": true
+        }
+    },
+    "fallbackType": "customtabs",
+    "minSdkVersion": 24,
+    "signingKey": {
+        "path": "/key/android.keystore",
+        "alias": "android"
+    }
+}
