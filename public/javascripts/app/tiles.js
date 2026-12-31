@@ -85,4 +85,9 @@ function getTiles(itinerary, km) {
     return tiles;
 }
 
-module.exports = { getTiles: getTiles, getMaxZoom: getMaxZoom, MIN_ZOOM: MIN_ZOOM };
+// The tile that holds a point
+function getTile(point, z) {
+    return [z].concat(project(point).map(function (value) { return Math.floor(value * Math.pow(2, z)); }));
+}
+
+module.exports = { getTiles: getTiles, getTile: getTile, getMaxZoom: getMaxZoom, MIN_ZOOM: MIN_ZOOM };

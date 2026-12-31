@@ -2,7 +2,8 @@
 // { id, info, current, next }
 //   info     what the list of the walks knows: { title, km, dist, sectorName, themeName, type, description, latitude, longitude }
 //   current  the complete copy, or null: { cache, version, background, maxZoom, bytes, tiles, sounds, images, hasElevation }
-//   next     the copy that is being downloaded, or null: { cache, version, background, maxZoom, bytes, progress }
+//   next     the copy that is being downloaded, or null: { cache, version, background, maxZoom, bytes, progress, isNewMap }
+//            isNewMap: the visitor has asked for another map, the rest is taken from the current copy
 // The files themselves are in Cache Storage, in the cache whose name is `cache`
 var NAME = 'decouverto';
 var STORE = 'balades';

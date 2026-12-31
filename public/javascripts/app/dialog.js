@@ -2,7 +2,7 @@
 var dom = require('./dom.js');
 var h = dom.h;
 
-// question: { title, text: [paragraphs], actions: [{ label, value, isMain, isDanger }], onAction(value) }
+// question: { title, text: [paragraphs], actions: [{ label, value, isMain, isDanger, class }], onAction(value) }
 module.exports = function (question) {
     return new Promise(function (resolve) {
         var dialog = h('dialog', { class: 'dialog', 'aria-labelledby': 'dialog-title' },
@@ -12,7 +12,7 @@ module.exports = function (question) {
             h('div', { class: 'dialog__actions' }, question.actions.map(function (action) {
                 return h('button', {
                     type: 'button',
-                    class: action.isMain ? 'btn' : 'button' + (action.isDanger ? ' button--danger' : ''),
+                    class: (action.isMain ? 'btn' : 'button') + (action.isDanger ? ' button--danger' : '') + (action.class ? ' ' + action.class : ''),
                     onclick: function () {
                         // Before the end of the touch: some features of the browser need it
                         if (question.onAction) question.onAction(action.value);

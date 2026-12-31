@@ -22,6 +22,8 @@ var TILE_TIMEOUT = 30000;
 var FILE_TIMEOUT = 300000;
 // More tiles than that: the visitor confirms
 var MANY_TILES = 1000;
+// Zoom of the sample of each map
+var SAMPLE_ZOOM = 15;
 // The service worker lets these requests go to the server
 var HEADER = { 'X-Telechargement': '1' };
 
@@ -29,6 +31,8 @@ var listeners = [];
 // id -> { name, progress, message, missing, isAuto }: what is not in the store
 var states = new Map();
 var updates = new Set();
+// id -> the background that the visitor has asked for, until its download begins
+var newMaps = new Map();
 var plans = new Map();
 var queue = [];
 var running = null;
@@ -62,6 +66,11 @@ function getPrefix(id) {
 // In bytes, about
 function getWeight(background, tile) {
     return mapSources[background].weights[tile[0] - tilesOf.MIN_ZOOM] * 1024;
+}
+
+function getTileAddress(background, tile) {
+    return mapSources[background].offline
+        .replace('{a-c}', 'abc'[(tile[1] + tile[2]) % 3]).replace('{z}', tile[0]).replace('{x}', tile[1]).replace('{y}', tile[2]);
 }
 
 // Nothing is downloaded here, except the route: the size is shown on the button
@@ -154,6 +163,8 @@ async function keep(job, key, blob) {
 /* The three kinds of things to download */
 
 async function downloadFile(job, file) {
+    var last = job.lastFiles && await job.lastFiles.match(file.url);
+    if (last) return keep(job, file.url, await last.blob());
     var blob = await fetchBlob(job, file.url, { cache: 'reload', headers: HEADER }, FILE_TIMEOUT);
     // The walk is being replaced on the server
     if (blob.size !== file.size) throw new Error(file.url + ': ' + blob.size + ' instead of ' + file.size);
@@ -164,10 +175,9 @@ async function downloadTile(job, tile) {
     var z = tile[0], x = tile[1], y = tile[2];
     var key = walkData.getTileKey(job.plan.background, z, x, y);
     // An update takes again the map that is already on the phone
-    var last = job.lastCache && await job.lastCache.match(key);
+    var last = job.lastTiles && await job.lastTiles.match(key);
     if (last) return keep(job, key, await last.blob());
-    var url = mapSources[job.plan.background].offline
-        .replace('{a-c}', 'abc'[(x + y) % 3]).replace('{z}', z).replace('{x}', x).replace('{y}', y);
+    var url = getTileAddress(job.plan.background, tile);
     try {
         var blob = await fetchBlob(job, url, { credentials: 'omit', referrerPolicy: 'strict-origin-when-cross-origin' }, TILE_TIMEOUT);
         if (!blob.size || blob.type.indexOf('image/') !== 0) throw new Error(url + ': ' + blob.type);
@@ -269,25 +279,32 @@ async function insist(get, signal) {
 
 async function run(id, controller) {
     var record = store.get(id);
+    var asked = newMaps.get(id);
     // A walk keeps its background when it is updated or resumed
-    var background = record && (record.next || record.current) ? (record.next || record.current).background : settings.getDownloadBackground();
+    var background = asked || (record && (record.next || record.current) ? (record.next || record.current).background : settings.getDownloadBackground());
     if (!mapSources[background] || !mapSources[background].offline) background = settings.getDownloadBackground();
     plans.delete(id + '/' + background); // the version can have changed since the screen was opened
     var plan = await insist(function () { return getPlan(id, background); }, controller.signal);
     if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
 
-    var name = getPrefix(id) + plan.version + '/' + background;
-    if (record && record.next && record.next.cache !== name) await caches.delete(record.next.cache);
-    var isResumed = !!(record && record.next && record.next.cache === name);
+    var started = record && record.next;
+    var last = record && record.current;
+    var isResumed = !!started && !asked && started.version === plan.version && started.background === background;
+    var isNewMap = !!asked || !!(started && started.isNewMap);
+    var name = isResumed ? started.cache : getPrefix(id) + plan.version + '/' + background;
+    // The same map again: the last copy stays complete until the end
+    if (isNewMap && last && last.cache === name) name += '/' + Date.now().toString(36);
+    if (!isResumed) await clean(id, last && last.cache); // what an older download has left
     await checkSpace(plan, isResumed ? record.next.bytes : 0);
     // Asks the browser not to delete the walks when the phone is full. The answer does not change anything here
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(console.error);
 
     record = Object.assign({ id: id, current: null }, record, { info: plan.info });
     if (!isResumed) {
-        record.next = { cache: name, version: plan.version, background: background, maxZoom: tilesOf.getMaxZoom(plan.info.km), bytes: 0, progress: 0 };
+        record.next = { cache: name, version: plan.version, background: background, maxZoom: tilesOf.getMaxZoom(plan.info.km), bytes: 0, progress: 0, isNewMap: isNewMap };
     }
     await store.save(record);
+    newMaps.delete(id);
 
     var cache = await caches.open(name);
     var job = {
@@ -295,18 +312,20 @@ async function run(id, controller) {
         record: record,
         next: record.next,
         cache: cache,
-        lastCache: record.current && record.current.background === background ? await caches.open(record.current.cache) : null,
+        // What is taken from the last copy instead of the network
+        lastTiles: last && last.background === background && !isNewMap ? await caches.open(last.cache) : null,
+        lastFiles: last && last.version === plan.version && isNewMap ? await caches.open(last.cache) : null,
         present: new Set((await cache.keys()).map(function (request) { return new URL(request.url).pathname; })),
         absent: new Set(),
         signal: controller.signal,
         busyUntil: 0,
-        total: plan.bytes || 1,
+        total: 0,
         done: 0,
         percent: -1
     };
 
     function createFileTask(file) {
-        return { key: file.url, weight: file.size, run: function () { return downloadFile(job, file); } };
+        return { key: file.url, weight: job.lastFiles ? 0 : file.size, run: function () { return downloadFile(job, file); } };
     }
     var isImage = function (file) { return file.url.indexOf('/images/') !== -1; };
     // The route and the sounds first, then the map, and the pictures, which can be heavy, at the end:
@@ -320,6 +339,7 @@ async function run(id, controller) {
     ];
     var left = steps.map(function (tasks) {
         return tasks.filter(function (task) {
+            job.total += task.weight;
             if (!job.present.has(task.key)) return true;
             job.done += task.weight;
             return false;
@@ -342,7 +362,6 @@ async function run(id, controller) {
     }
 
     // Everything is there: the new copy replaces the last one
-    var last = record.current;
     record.current = {
         cache: name,
         version: plan.version,
@@ -450,15 +469,39 @@ module.exports = {
         var state = states.get(id);
         // Started before the app was closed
         if (!state && record && record.next) state = { name: 'interrupted', reason: 'closed', progress: record.next.progress };
-        return Object.assign({ name: isReady ? 'ready' : 'absent', isReady: isReady, hasUpdate: updates.has(id) }, state);
+        return Object.assign({
+            name: isReady ? 'ready' : 'absent',
+            isReady: isReady,
+            hasUpdate: updates.has(id),
+            isNewMap: newMaps.has(id) || !!(record && record.next && record.next.isNewMap)
+        }, state);
     },
     isRunning: function () { return !!running; },
     // What a download would take, for the background of the settings: { bytes, sounds, images, tiles, isLarge, background }
     getPlan: function (id) { return getPlan(id, settings.getDownloadBackground()); },
     start: start,
+    // The maps that this walk can have on the phone: [{ background, bytes, sample: address of an image, isLarge }]
+    getMaps: async function (id) {
+        var walk = await walkData.load(id);
+        var tiles = tilesOf.getTiles(walk.itinerary, (await walkData.loadInfo(id)).km);
+        return settings.BACKGROUNDS.filter(function (background) { return mapSources[background].offline; }).map(function (background) {
+            return {
+                background: background,
+                bytes: tiles.reduce(function (sum, tile) { return sum + getWeight(background, tile); }, 0),
+                sample: getTileAddress(background, tilesOf.getTile(walk.itinerary[0], SAMPLE_ZOOM)),
+                isLarge: tiles.length > MANY_TILES
+            };
+        });
+    },
+    // Downloads the map of a walk again, with this background. The sounds and the pictures stay
+    changeMap: function (id, background) {
+        newMaps.set(id, background);
+        start(id);
+    },
     // Gives up what is not complete. The last complete copy stays
     cancel: function (id) {
         return stop(id, async function () {
+            newMaps.delete(id);
             var record = store.get(id);
             if (record) {
                 record.next = null;
@@ -471,6 +514,7 @@ module.exports = {
     },
     remove: function (id) {
         return stop(id, async function () {
+            newMaps.delete(id);
             if (store.get(id)) await store.remove(id);
             await clean(id);
             updates.delete(id);

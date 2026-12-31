@@ -75,6 +75,42 @@ async function remove() {
     if (answer) downloads.remove(walk);
 }
 
+// Shows the maps that can be downloaded, each with an image of the start of the walk
+async function changeMap() {
+    var walk = id;
+    if (!navigator.onLine) {
+        await ask({
+            title: 'Pas de réseau',
+            text: ['Il faut du réseau pour télécharger une carte. Celle de votre téléphone reste utilisable.'],
+            actions: [{ label: 'Compris', value: '', isMain: true }]
+        });
+        return;
+    }
+    var maps = await downloads.getMaps(walk);
+    if (walk !== id || !store.get(walk)) return;
+    var current = store.get(walk).current.background;
+    var background = await ask({
+        title: 'Quel fond de carte\u00a0?',
+        text: ['Seule la carte est téléchargée : les sons et les images restent sur le téléphone.', maps[0].isLarge && 'Cette balade est très longue : faites-le plutôt en Wi-Fi.'],
+        actions: maps.map(function (map) {
+            return {
+                value: map.background,
+                class: 'map-choice',
+                label: [
+                    h('img', { src: map.sample, alt: '', width: 104, height: 88, referrerpolicy: 'strict-origin-when-cross-origin', onerror: function (event) { event.target.style.visibility = 'hidden'; } }),
+                    h('span', null, mapSources[map.background].name, h('small', null, 'environ ' + format.size(map.bytes)), map.background === current && h('small', null, 'Carte actuelle'))
+                ]
+            };
+        }).concat({ label: 'Annuler', value: '' })
+    });
+    if (!background) return;
+    downloads.changeMap(walk, background);
+    // The progress is at the top of the page, and the button that was touched is hidden
+    if (walk !== id || element.hidden) return;
+    window.scrollTo(0, 0);
+    view.action.querySelector('.btn').focus({ preventScroll: true });
+}
+
 function explain(state) {
     var record = store.get(id);
     if (state.name === 'incomplete') {
@@ -93,6 +129,7 @@ function explain(state) {
             error: 'Le téléchargement s’est arrêté. Réessayez dans un moment.'
         }[state.reason];
     }
+    if (state.name === 'running' && state.isNewMap) return 'La nouvelle carte se télécharge. La balade reste utilisable.';
     if (state.name === 'running') return state.isReady ? 'Mise à jour en cours. La balade reste utilisable.' : 'Vous pouvez continuer à utiliser l’application. Gardez-la ouverte.';
     if (state.name === 'waiting') return 'Ce téléchargement commencera après le précédent.';
     if (state.hasUpdate) return 'Cette balade a changé sur le site.';
@@ -129,7 +166,7 @@ function showState() {
     fillRidge(isMoving || (!state.isReady && state.progress) ? state.progress : state.isReady ? 1 : 0);
 
     // While it moves, the same button stays in place: only its number changes
-    var key = [state.name, state.isReady, state.hasUpdate, state.reason, state.missingTiles, state.missingFiles, plan && plan.bytes, navigator.onLine, state.isReady && store.get(id).current.hasElevation].join();
+    var key = [state.name, state.isReady, state.hasUpdate, state.isNewMap, state.reason, state.missingTiles, state.missingFiles, plan && plan.bytes, navigator.onLine, state.isReady && store.get(id).current.hasElevation].join();
     if (view.key === key) {
         if (isMoving && view.percent) view.percent.textContent = percent + '\u00a0%';
         return;
@@ -137,6 +174,8 @@ function showState() {
     view.key = key;
     view.percent = null;
 
+    var isStopped = state.name === 'interrupted' || state.name === 'incomplete';
+    var again = state.name === 'incomplete' || state.reason === 'error' || state.reason === 'full' ? 'Réessayer' : 'Reprendre le téléchargement';
     var main;
     if (state.isReady) {
         main = h('button', { type: 'button', class: 'btn', onclick: start }, settings.getProgress(id) ? 'Reprendre la balade' : 'Démarrer');
@@ -144,24 +183,23 @@ function showState() {
         view.percent = h('span', { role: 'status' }, state.name === 'waiting' ? 'En attente' : percent + '\u00a0%');
         main = h('p', { class: 'btn btn--moving' }, view.percent);
     } else {
-        var isStopped = state.name === 'interrupted' || state.name === 'incomplete';
         main = h('button', { type: 'button', class: 'btn', onclick: download, disabled: !navigator.onLine },
-            isStopped ? (state.name === 'incomplete' || state.reason === 'error' || state.reason === 'full' ? 'Réessayer' : 'Reprendre le téléchargement')
-                : 'Télécharger' + (plan ? ' (' + format.size(plan.bytes) + ')' : ''));
+            isStopped ? again : 'Télécharger' + (plan ? ' (' + format.size(plan.bytes) + ')' : ''));
     }
     var text = explain(state);
-    if (text && state.isReady && state.name === 'running') text += ' ' + percent + '\u00a0%';
+    if (state.isReady && state.name === 'running') view.percent = h('span', null, percent + '\u00a0%');
     dom.fill(view.action, [
         main,
-        text && h('p', { class: 'action__text', role: 'status' }, text),
+        text && h('p', { class: 'action__text', role: 'status' }, text, state.isReady && view.percent && [' ', view.percent]),
         view.directions,
         state.isReady && createReady(),
         h('div', { class: 'action__more' },
-            state.isReady && (state.hasUpdate || state.name === 'incomplete' || state.name === 'interrupted') && !isMoving && navigator.onLine && button('download', 'Mettre à jour', download),
-            (isMoving || (!state.isReady && (state.name === 'interrupted' || state.name === 'incomplete'))) && button('close', 'Annuler le téléchargement', function () { downloads.cancel(id); }),
+            state.isReady && (state.hasUpdate || isStopped) && !isMoving && navigator.onLine && button('download', state.isNewMap ? again : 'Mettre à jour', download),
+            (isMoving || isStopped) && button('close', 'Annuler le téléchargement', function () { downloads.cancel(id); }),
             !state.isReady && h('a', { class: 'button', href: '/app/rando/' + id + '/carte' }, icon('map'), 'Voir la carte')
         )
     ]);
+    view.changeMap.hidden = !state.isReady || isMoving;
     view.remove.hidden = !state.isReady;
 }
 
@@ -220,6 +258,7 @@ function render(info) {
         key: null,
         action: h('div', { class: 'action' }),
         directions: info.latitude !== null && h('a', { class: 'button', href: 'https://www.google.com/maps/dir/?api=1&destination=' + info.latitude + ',' + info.longitude, target: '_blank', rel: 'noopener' }, icon('car'), 'Aller au départ'),
+        changeMap: button('map', 'Retélécharger le fond de carte', function () { changeMap().catch(console.error); }),
         remove: h('button', { type: 'button', class: 'button button--danger', onclick: remove, hidden: true }, icon('trash'), 'Supprimer du téléphone')
     };
     var facts = h('ul', { class: 'facts' },
@@ -240,6 +279,7 @@ function render(info) {
         stops,
         h('div', { class: 'buttons' },
             button('share', 'Partager cette balade', function () { share({ title: info.title, text: info.title, url: 'https://decouverto.fr/rando/' + id }); }),
+            view.changeMap,
             view.remove
         ),
         createWarnings()

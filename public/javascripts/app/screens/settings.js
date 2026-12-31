@@ -83,7 +83,7 @@ function show() {
             })
         ),
         h('fieldset', null, h('legend', null, 'Fond de carte'),
-            h('p', null, 'Pour les prochains téléchargements. Les balades déjà sur le téléphone gardent leur carte.'),
+            h('p', null, 'Pour les prochains téléchargements. Les balades déjà sur le téléphone gardent leur carte : pour la changer, ouvrez la balade.'),
             settings.BACKGROUNDS.map(function (id) {
                 return createChoice('background', id, mapSources[id].name, mapSources[id].offline ? null : 'En ligne uniquement');
             })

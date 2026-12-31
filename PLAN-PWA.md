@@ -228,6 +228,8 @@ La mention légale de chaque fond reste visible sur la carte, y compris hors con
 
 **Mise à jour d'une balade** : à l'ouverture avec du réseau, l'application compare les versions et propose « Mettre à jour ». L'ancienne copie reste utilisable jusqu'à la fin. Une balade retirée du site reste sur le téléphone.
 
+**Changer le fond de carte d'une balade** : en bas de la fiche, « Retélécharger le fond de carte » montre les fonds téléchargeables, avec un aperçu du départ et leur taille (`downloads.getMaps`, `downloads.changeMap`). Seule la carte est demandée au réseau : le reste est recopié de la copie actuelle, qui reste utilisable jusqu'à ce que la nouvelle soit complète. Choisir le fond actuel le télécharge à nouveau. Les fonds en ligne uniquement n'y sont pas.
+
 ### 3.6 Bouton sur les pages publiques
 
 [views/preview.ejs](views/preview.ejs) reçoit un bouton **« Emporter hors connexion »**, avec la taille de la balade, qui ouvre `/app/rando/<id>/`. Le téléchargement se fait toujours dans l'application, pour une raison propre à l'iPhone (§7). Le lien actuel « Ouvrir dans l'application » reste.

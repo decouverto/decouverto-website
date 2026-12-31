@@ -831,6 +831,31 @@ fieldset > p {
     margin-top: 1.1rem;
 }
 
+.map-choice {
+    justify-content: flex-start;
+    gap: .8rem;
+    padding: 0 .5rem 0 0;
+    overflow: hidden;
+}
+
+/* A piece of the map at its real size */
+.map-choice img {
+    flex: 0 1 6.5rem;
+    min-width: 0;
+    height: 5.5rem;
+    object-fit: none;
+}
+
+.map-choice span {
+    flex: none;
+}
+
+.map-choice small {
+    display: block;
+    font-size: .95rem;
+    font-weight: 400;
+}
+
 /* At the bottom of all the screens */
 #dock {
     position: fixed;
