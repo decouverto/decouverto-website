@@ -1,0 +1,46 @@
+/* The buttons that change the background of a map (see javascripts/shared/backgrounds.js) */
+.backgrounds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-bottom: .75rem;
+}
+
+.backgrounds button {
+    padding: .5rem .9rem;
+    border: 2px solid #dc3133;
+    background: #fff;
+    color: #b02525;
+    font: inherit;
+    cursor: pointer;
+}
+
+.backgrounds button[hidden] {
+    display: none;
+}
+
+.backgrounds button:hover {
+    background: #ffe9e8;
+}
+
+.backgrounds button[aria-pressed="true"] {
+    background: #dc3133;
+    color: #fff;
+}
+
+.backgrounds button:focus-visible {
+    outline: 3px solid #168ff9;
+    outline-offset: 2px;
+}
+
+/* Two rows of two */
+@media (max-width: 600px) {
+    .backgrounds {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .backgrounds button {
+        padding: .5rem .3rem;
+    }
+}

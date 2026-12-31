@@ -25,7 +25,7 @@ const modules = ['document-viewer', 'pdf-cover'];
 // public/stylesheets/<name>.css -> public/stylesheets/<name>.min.css
 const stylesheets = ['index-styles', 'home', 'home-editor', 'rando', 'admin-styles'];
 // Imported by several stylesheets, which are all built again when it changes
-const sharedStylesheets = ['nav'];
+const sharedStylesheets = ['nav', 'backgrounds'];
 
 const cssTargets = browserslistToTargets(browserslist());
 

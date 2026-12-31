@@ -93,9 +93,11 @@
 
         <div class="results">
             <div class="results__map">
-                <div class="map" id="map"><p class="map-message">Chargement de la carte…</p></div>
-                <button class="map-back" type="button" id="map-back" hidden><svg aria-hidden="true"><use href="#icon-back"/></svg><span class="map-back__wide">Vue précédente</span><span class="map-back__narrow">Retour à la liste</span></button>
-                <button class="action-btn" type="button" id="tile-source-map">Changer de fond de carte</button>
+                <%- include('includes/map-backgrounds'); %>
+                <div class="map-frame">
+                    <div class="map" id="map"><p class="map-message">Chargement de la carte…</p></div>
+                    <button class="map-back" type="button" id="map-back" hidden><svg aria-hidden="true"><use href="#icon-back"/></svg><span class="map-back__wide">Vue précédente</span><span class="map-back__narrow">Retour à la liste</span></button>
+                </div>
             </div>
             <div class="results__list">
                 <div class="area" id="area">

@@ -281,13 +281,27 @@
     position: sticky;
     top: calc(var(--nav) + 4.5rem);
     order: 1;
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - var(--nav) - 7.5rem);
+    min-height: 24rem;
 }
 
 .results .map {
-    height: calc(100vh - var(--nav) - 10.5rem);
-    min-height: 20rem;
-    margin-bottom: .5rem;
+    height: 100%;
     background: #dfe8cf;
+}
+
+/* On one row beside the list, if there is room */
+.results .backgrounds button {
+    padding: .5rem .7rem;
+    font-size: .95rem;
+}
+
+.map-frame {
+    position: relative;
+    flex: 1;
+    min-height: 0;
 }
 
 .map-message {
@@ -493,6 +507,9 @@
         position: relative;
         top: auto;
         order: 1;
+        display: block;
+        height: auto;
+        min-height: 0;
         margin-top: 1.25rem;
         scroll-margin-top: calc(var(--nav) + .5rem);
     }

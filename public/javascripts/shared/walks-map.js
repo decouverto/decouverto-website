@@ -1,10 +1,10 @@
 // The map of the walks: one marker per walk, bubble and route on click, bubble hidden while dragging,
-// change of background. It loads by itself when the visitor gets near it: OpenLayers is heavy.
+// choice of the background. It loads by itself when the visitor gets near it: OpenLayers is heavy.
 // Bundled in the script of each page that shows it.
+var addBackgrounds = require('./backgrounds.js');
+var createRouteStyle = require('./route-style.js');
 var loadScript = require('./load-script.js');
 
-var MAX_ZOOM = 20;
-var MAX_ZOOM_TOPO = 15;
 // A walk shown from the list: first its surroundings, then its route
 var WALK_ZOOM = 13;
 var ROUTE_ZOOM = 15;
@@ -21,7 +21,7 @@ function loadStyles() {
     document.head.insertBefore(link, document.head.firstChild);
 }
 
-function createMap(target, tileButton, walks, on) {
+function createMap(target, backgroundButtons, walks, on) {
     var ol = window.ol;
     var markerStyle = new ol.style.Style({
         image: new ol.style.Icon({ anchor: [0.5, 35], anchorXUnits: 'fraction', anchorYUnits: 'pixels', opacity: 0.75, src: '/images/marker_icon.png' })
@@ -42,23 +42,15 @@ function createMap(target, tileButton, walks, on) {
     var markers = new ol.source.Vector({ features: Array.from(features.values()) });
     var route = new ol.source.Vector();
 
-    var credit = '© <a href="https://www.openstreetmap.org/copyright">Contributeurs d’OpenStreetMap</a>';
-    var plan = new ol.source.OSM({ attributions: [credit] });
-    var topoMap = new ol.source.OSM({
-        url: 'https://{a-c}.tile.opentopomap.org/{z}/{x}/{y}.png',
-        attributions: [credit + ', <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)']
-    });
-    var background = new ol.layer.Tile({ source: plan });
     var center = ol.proj.fromLonLat(barycentre);
-    var view = new ol.View({ center: center, zoom: 8, maxZoom: MAX_ZOOM });
+    var view = new ol.View({ center: center, zoom: 8 });
 
     target.innerHTML = '';
     var map = new ol.Map({
         target: target,
         logo: false,
         layers: [
-            background,
-            new ol.layer.Vector({ source: route, style: new ol.style.Style({ stroke: new ol.style.Stroke({ color: '#000', width: 5 }) }) }),
+            new ol.layer.Vector({ source: route, style: createRouteStyle() }),
             new ol.layer.Vector({ source: markers })
         ],
         view: view,
@@ -166,13 +158,7 @@ function createMap(target, tileButton, walks, on) {
         map.getTargetElement().style.cursor = findMarker(event.pixel) ? 'pointer' : '';
     });
 
-    var topo = false;
-    tileButton.addEventListener('click', function () {
-        topo = !topo;
-        background.setSource(topo ? topoMap : plan);
-        if (topo && view.getZoom() > MAX_ZOOM_TOPO) setView(function () { view.setZoom(MAX_ZOOM_TOPO); });
-        view.setMaxZoom(topo ? MAX_ZOOM_TOPO : MAX_ZOOM);
-    });
+    addBackgrounds(map, backgroundButtons, { setView: setView });
 
     return {
         // ids of the walks to show, or null for all of them. isFixed: the map does not move
@@ -219,10 +205,10 @@ function createMap(target, tileButton, walks, on) {
     };
 }
 
-// target: element of the map; tileButton: button that changes the background;
+// target: element of the map; backgroundButtons: element with the buttons that change the background;
 // getWalks: function that returns the promise of [{ id, title, dist, latitude, longitude }]
 // on.move(isOwn): the map has moved, by itself (isOwn) or by the visitor; on.select(id): a walk is shown, or none
-module.exports = function (target, tileButton, getWalks, on) {
+module.exports = function (target, backgroundButtons, getWalks, on) {
     var map;
     var isAsked = false;
     var waiting = null; // what to show when the map is loaded
@@ -234,7 +220,7 @@ module.exports = function (target, tileButton, getWalks, on) {
         isAsked = true;
         loadStyles();
         Promise.all([getWalks(), window.ol || loadScript('/javascripts/ol.js')]).then(function (results) {
-            map = createMap(target, tileButton, results[0], on);
+            map = createMap(target, backgroundButtons, results[0], on);
             if (waiting) map.show(waiting);
             if (waitingWalk) map.focus(waitingWalk);
         }).catch(function (err) {

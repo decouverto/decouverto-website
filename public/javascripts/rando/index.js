@@ -72,7 +72,7 @@ var data = fetch('/rando/liste.json').then(function (res) {
     });
 });
 
-var map = walksMap(document.getElementById('map'), document.getElementById('tile-source-map'), function () {
+var map = walksMap(document.getElementById('map'), document.getElementById('backgrounds'), function () {
     return data.then(function (walks) {
         return walks.filter(function (walk) { return walk.latitude !== null; });
     });

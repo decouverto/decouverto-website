@@ -111,11 +111,11 @@
             <div>
                 <h2><%= text('home_map_title') %></h2>
                 <p><%= text('home_map_text') %></p>
+                <%- include('includes/map-backgrounds'); %>
                 <div id="map" class="map"><p class="map-message">Chargement de la carte…</p></div>
                 <noscript><p>Vous devez activer Javascript pour voir la carte.</p></noscript>
                 <div class="actions">
                     <button class="btn" type="button" id="nearby-button">Près de chez moi</button>
-                    <button class="btn btn-white" type="button" id="tile-source-map">Changer de fond de carte</button>
                 </div>
                 <div id="nearby" hidden></div>
             </div>

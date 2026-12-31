@@ -25,4 +25,4 @@ function getWalks() {
 var songs = startSongs(function () { demo.pause(); });
 var demo = startDemo(function () { songs.pause(); });
 startNearby(getWalks);
-walksMap(document.getElementById('map'), document.getElementById('tile-source-map'), getWalks);
+walksMap(document.getElementById('map'), document.getElementById('backgrounds'), getWalks);

@@ -6,6 +6,8 @@ if (id == '') {
 }
 
 var getJSON = require('./get-json.js');
+var addBackgrounds = require('../shared/backgrounds.js');
+var createRouteStyle = require('../shared/route-style.js');
 var distanceBetweenPoints = require('distance-between-points');
 
 // Moving average smoothing function
@@ -23,12 +25,6 @@ function movingAverage(arr, windowSize) {
 
 getJSON('/walks/' + id + '/index.json', function (err, data) {
     if (err) return console.error(err);
-    var lineStyle = new ol.style.Style({
-        stroke: new ol.style.Stroke({
-            color: '#000',
-            width: 5
-        })
-    });
     var markerSource = new ol.source.Vector();
     var lineSource = new ol.source.Vector();
 
@@ -59,22 +55,12 @@ getJSON('/walks/' + id + '/index.json', function (err, data) {
 
         markerSource.addFeature(iconFeature);
     }
-    var labelOSM = '© <a href="https://www.openstreetmap.org/copyright">Contributeurs d’OpenStreetMap</a>';
-    var tileLayer = new ol.layer.Tile({
-        source: new ol.source.OSM({
-            attributions: [
-                labelOSM
-            ]
-        })
-    });
-    
     var map = new ol.Map({
         target: 'map',
         layers: [
-            tileLayer,
             new ol.layer.Vector({
                 source: lineSource,
-                style: lineStyle,
+                style: createRouteStyle()
             }),
             new ol.layer.Vector({
                 source: markerSource
@@ -92,29 +78,6 @@ getJSON('/walks/' + id + '/index.json', function (err, data) {
             })
           ])
     });
-
-    function changeTileSourceToOpenTopoMap() {
-        tileLayer.setSource(new ol.source.OSM({
-            url: 'https://{a-c}.tile.opentopomap.org/{z}/{x}/{y}.png',
-            attributions: [
-                labelOSM
-            ]
-        }));
-        if (map.getView().getZoom() > 15) {
-            map.getView().setZoom(15);
-        }
-        map.getView().setMaxZoom(15);
-    }
-    function changeTileSourceToOpenStreetMap() {
-        tileLayer.setSource(new ol.source.OSM({
-            url: 'https://{a-c}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-            attributions: [
-                labelOSM
-            ]
-        }));
-        map.getView().setMaxZoom(20);
-    }
-
 
     // set center
     map.getView().setCenter(ol.proj.transform([data.points[0].coords.longitude, data.points[0].coords.latitude], 'EPSG:4326', 'EPSG:3857'));
@@ -185,16 +148,7 @@ getJSON('/walks/' + id + '/index.json', function (err, data) {
         name: 'Line'
     }));
     
-    var topo = false;
-    document.getElementById('tile-source-map').addEventListener('click', function(event) {
-        event.preventDefault();
-        if (topo) {
-            changeTileSourceToOpenStreetMap();
-        } else {
-            changeTileSourceToOpenTopoMap();
-        }
-        topo = !topo;
-    });
+    addBackgrounds(map, document.getElementById('backgrounds'), { route: lineString.getExtent() });
 
     // Elevation div
 
