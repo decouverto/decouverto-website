@@ -1,1 +1,14 @@
-[]
+[
+    {
+        "relation": [
+            "delegate_permission/common.handle_all_urls"
+        ],
+        "target": {
+            "namespace": "android_app",
+            "package_name": "fr.decouverto.twa",
+            "sha256_cert_fingerprints": [
+                "BD:A9:F5:66:DF:22:6D:31:28:C6:9D:B7:57:98:22:34:EB:19:50:75:BA:D8:5E:50:5E:45:BA:B6:57:A2:99:F1"
+            ]
+        }
+    }
+]
