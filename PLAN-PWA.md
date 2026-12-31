@@ -14,7 +14,8 @@
 3. **Remplacer les onglets « Liste » et « Explorer » de l'application native par l'écran de [/rando/](https://decouverto.fr/rando/)**, amélioré : filtres, carte et liste synchronisées.
 4. **Partager le plus de code possible avec le site**, côté serveur surtout (§2.2).
 5. **Penser les écrans d'abord pour le téléphone.** L'application s'ouvre aussi dans un navigateur d'ordinateur, sans installation.
-6. Compléter l'application native, qui reste disponible et n'est pas modifiée.
+6. **Être très rapide et évidente à utiliser**, sans mode d'emploi (§6).
+7. Compléter l'application native, qui reste disponible et n'est pas modifiée.
 
 Hors périmètre : comptes utilisateurs, notifications, enregistrement de traces, lecture des livres et des documents hors connexion.
 
@@ -103,7 +104,7 @@ Portée : `/app/`. Il ne contrôle donc aucune page publique du site.
 |---|---|
 | Page sous `/app/` | Coquille en cache |
 | Fichiers de la coquille | Cache |
-| `/rando/liste.json` | Réseau, puis cache en cas d'échec ou de réseau trop lent |
+| `/rando/liste.json` | Cache tout de suite, puis mise à jour en arrière-plan |
 | `/walks/<id>/...` | Cache de la balade s'il existe, sinon réseau |
 | Tout le reste | Réseau |
 
@@ -126,7 +127,7 @@ Portée : `/app/`. Il ne contrôle donc aucune page publique du site.
 - Barre d'onglets en bas : Accueil, Balades, Réglages, Informations. Elle disparaît sur la carte, qui occupe tout l'écran.
 - Boutons d'au moins 48 px, atteignables au pouce, lisibles en plein soleil. Encoches et barre système respectées.
 - Thèmes clair et sombre, selon le téléphone. Le fond de carte ne change pas.
-- La coquille reste légère : OpenLayers n'est lu qu'à l'ouverture d'une carte, mais il est mis en cache dès l'installation.
+- La coquille reste légère : OpenLayers n'est lu qu'à l'ouverture d'une carte, mais il est mis en cache juste après le premier affichage.
 
 ---
 
@@ -219,7 +220,7 @@ La mention légale de chaque fond reste visible sur la carte, y compris hors con
 
 1. La fiche affiche la taille estimée, puis « Télécharger la balade ».
 2. L'application vérifie la place libre (`navigator.storage.estimate`) et demande un stockage durable (`navigator.storage.persist`). Firefox affiche alors une question ; Chrome et Safari décident seuls.
-3. Les fichiers de la balade d'abord, les tuiles ensuite, avec une progression et un bouton « Annuler ».
+3. Le tracé et les sons d'abord, puis la carte, et les images en dernier, avec une progression et un bouton « Annuler ».
 4. La fiche passe à « Disponible hors connexion » **seulement si tout est présent**. Sinon : « 12 morceaux de carte manquent », avec « Réessayer ».
 5. Un téléchargement interrompu reprend où il s'était arrêté. L'écran reste allumé pendant l'opération, car un téléphone suspend une page en arrière-plan.
 
@@ -227,7 +228,7 @@ La mention légale de chaque fond reste visible sur la carte, y compris hors con
 
 ### 3.6 Bouton sur les pages publiques
 
-[views/preview.ejs](views/preview.ejs) reçoit un bouton **« Emporter hors connexion »**, avec la taille de la balade, qui ouvre `/app/rando/<id>/`. Le téléchargement se fait toujours dans l'application, pour une raison propre à l'iPhone (§6). Le lien actuel « Ouvrir dans l'application » reste.
+[views/preview.ejs](views/preview.ejs) reçoit un bouton **« Emporter hors connexion »**, avec la taille de la balade, qui ouvre `/app/rando/<id>/`. Le téléchargement se fait toujours dans l'application, pour une raison propre à l'iPhone (§7). Le lien actuel « Ouvrir dans l'application » reste.
 
 ---
 
@@ -272,7 +273,77 @@ SVG, avec le module partagé `elevation.js` : altitudes lissées, couleur selon 
 
 ---
 
-## 6. Limites selon le téléphone
+## 6. Rapidité et simplicité
+
+### 6.1 Objectifs de rapidité
+
+À mesurer sur un téléphone Android de milieu de gamme. Ce sont des cibles, pas encore des mesures : la phase 1 les confirme ou les corrige.
+
+| Moment | Cible |
+|---|---|
+| Première visite en 4G, accueil utilisable | moins de 2 s |
+| Ouvertures suivantes, avec ou sans réseau | moins de 1 s |
+| Réaction visible à un toucher | moins de 0,1 s |
+| Recherche ou filtre sur les 1482 balades | moins de 0,1 s |
+| Carte d'une balade téléchargée, tracé et fond visibles | moins de 1 s |
+| Lecture d'un son téléchargé | immédiate |
+
+**Poids mesurés, compressés** : liste des balades 91 ko, OpenLayers 158 ko, polices du site 54 ko. Budget pour le HTML, le CSS et le JavaScript de l'application, sans OpenLayers : **60 ko**. Le build affiche ce poids et échoue s'il est dépassé.
+
+### 6.2 Comment y arriver
+
+- **Afficher d'abord, vérifier ensuite.** Chaque écran s'affiche avec ce que le téléphone connaît déjà. Le réseau complète après, sans déplacer ce qui est à l'écran. L'application n'attend jamais le réseau pour s'ouvrir.
+- **Charger au bon moment.** OpenLayers est préparé pendant que l'on lit la fiche, pour que la carte s'ouvre sans attente. Le tracé d'une balade est demandé dès que le doigt touche sa carte dans la liste.
+- **Liste** : 24 balades affichées d'abord, les suivantes pendant le défilement. La recherche ne bloque pas la saisie.
+- **Images** : place réservée à l'avance, chargement seulement à l'approche de l'écran.
+- **Profil d'altitude** : au plus un point par pixel de large, et les tronçons de même couleur regroupés. Un tracé peut avoir 4 450 points, ce qui ferait autant d'éléments à dessiner. Les distances sont calculées une seule fois.
+- **Téléchargement** : tracé et sons d'abord, puis la carte, et les images en dernier. On peut continuer à utiliser l'application pendant ce temps.
+- **Batterie** : le GPS s'arrête quand la carte n'est plus visible, et l'écran n'est redessiné que si la position a vraiment changé.
+- **Pas d'attente muette** : après 0,3 s, un état de chargement à la forme du contenu. En dessous, rien, pour éviter un clignotement.
+
+**Images lourdes.** Les images sont utilisées telles quelles, sans copie réduite. La moitié pèse moins de 61 ko, mais 329 dépassent 500 ko, et la plus lourde fait 12 Mo. Elles sont donc téléchargées en dernier : la balade peut commencer sans les attendre.
+
+### 6.3 Une action principale par écran
+
+L'utilisateur est dehors, en plein soleil, le téléphone dans une main. À chaque écran, un seul gros bouton dit quoi faire.
+
+| Écran | Bouton principal | Vu du premier coup d'œil |
+|---|---|---|
+| Accueil, premier lancement | « Trouver une balade » | Trois étapes : choisir, télécharger, partir |
+| Accueil, balade commencée | « Reprendre la balade » | Son titre, puis les balades téléchargées |
+| Balades | Toucher une balade | Autour de moi, recherche, bascule Carte / Liste |
+| Fiche | **Un seul bouton qui change** : « Télécharger (4 Mo) », puis « 45 % », puis « Démarrer » | Longueur, distance du départ, nombre de sons |
+| Carte | « Me centrer » | Sa position, le tracé, le prochain point |
+| Point d'intérêt | Lecture | Titre, image, temps restant |
+
+Nombre de touches : **1 pour reprendre** une balade, **2 pour en démarrer une** déjà téléchargée, **4 depuis le premier lancement**.
+
+### 6.4 Règles d'usage
+
+- **Rien à apprendre** : ni compte, ni visite guidée, ni réglage obligatoire. Les réglages par défaut conviennent à tous.
+- **Autorisations au bon moment.** La position est demandée en ouvrant la carte ou avec « Autour de moi », après une phrase qui dit pourquoi. Jamais au lancement.
+- **« Prête à partir sans réseau »** : la fiche le confirme avec une liste courte (carte, 6 sons, 4 images).
+- **Près d'un point, l'application propose le son** : « Vous êtes près de *La chapelle*. Écouter ? ». Elle ne lance jamais un son seule. Distance de départ : 40 m, à régler sur le terrain. C'est un ajout par rapport à l'application native.
+- **On retrouve sa place.** Android peut fermer l'application pendant la balade : elle rouvre sur la même carte, au même endroit du son. Le bouton Retour ramène à la liste, avec ses filtres et sa position.
+- **Des mots simples.** Jamais « cache », « tuile », « PWA » ou « hors ligne activé ». Chaque icône a son texte.
+- **Des erreurs qui disent quoi faire** : « Pas de réseau. Vos balades téléchargées fonctionnent. » plutôt que « Erreur de chargement ».
+- **L'absence de réseau n'est pas une erreur** : une petite étiquette « Hors connexion », sans fenêtre à fermer.
+- **Animations courtes** (moins de 0,2 s), supprimées si le téléphone le demande.
+
+### 6.5 Vérifier avec de vraies personnes
+
+Avant l'ouverture au public, cinq personnes qui ne connaissent pas l'application essaient, **sans aide** :
+1. trouver une balade près de chez elles ;
+2. la télécharger ;
+3. passer en mode avion et la démarrer ;
+4. écouter le premier point ;
+5. fermer l'application, la rouvrir et reprendre.
+
+Chaque hésitation est notée. Un écran où deux personnes sur cinq hésitent est revu.
+
+---
+
+## 7. Limites selon le téléphone
 
 | Sujet | Android (Chrome) | iPhone (Safari) |
 |---|---|---|
@@ -288,39 +359,39 @@ SVG, avec le module partagé `elevation.js` : altitudes lissées, couleur selon 
 
 Deux boutons : « Voir comment installer » et « Télécharger quand même ». L'avertissement ne revient pas à chaque balade, mais un rappel discret reste sur l'accueil.
 
-La lecture audio écran verrouillé et la durée réelle de conservation ne sont **pas confirmées par la documentation** : elles seront vérifiées pendant les essais sur iPhone (§9).
+La lecture audio écran verrouillé et la durée réelle de conservation ne sont **pas confirmées par la documentation** : elles seront vérifiées pendant les essais sur iPhone (§10).
 
 ---
 
-## 7. Modifications techniques
+## 8. Modifications techniques
 
-### 7.1 Manifeste et icônes
+### 8.1 Manifeste et icônes
 [public/manifest.json](public/manifest.json) est déjà lié par toutes les pages, mais désigne l'accueil du site. Il devient celui de l'application : `id`, `start_url` et `scope` à `/app/`. À ajouter : une icône `maskable`, une `apple-touch-icon` de 180 px et des captures d'écran. `background_color`, aujourd'hui rouge vif, prend la couleur de fond de l'application. Le lien vers la version Play Store reste.
 
-### 7.2 Build ([scripts/build.mjs](scripts/build.mjs))
+### 8.2 Build ([scripts/build.mjs](scripts/build.mjs))
 - `app` dans `bundles`, et `app` dans `stylesheets` ;
 - une cible `sw`, **exécutée après toutes les autres**, car elle calcule l'empreinte de leurs résultats. Les cibles tournent aujourd'hui toutes en parallèle. Sortie : `public/app/sw.js`, ajoutée au `.gitignore` ;
 - avec `--watch`, le service worker n'est pas enregistré, sauf demande explicite : il masquerait les changements.
 
-### 7.3 Serveur
+### 8.3 Serveur
 - `routes/app.js` : la coquille seulement, montée avant les sessions pour ne pas en créer une par visiteur. Les données viennent des routes du site (§2.2) ;
 - `/app/sw.js` servi avant `express.static`, qui le garderait trois jours ;
 - Caddy transmet déjà `/app/` à Node : seule la redirection de `www` est à ajouter.
 
-### 7.4 Statistiques
+### 8.4 Statistiques
 Les téléchargements de l'application native sont comptés sur les demandes de ZIP. L'application web signale la fin d'un téléchargement par `POST /rando/<id>/telechargement`, compté sous `<id>-pwa`. Le courriel hebdomadaire ([tasks/send-stats.js](tasks/send-stats.js)) reçoit une colonne. Aucune donnée personnelle, et la position ne quitte jamais le téléphone, sauf partage volontaire.
 
 [public/regles-de-confidentialite.html](public/regles-de-confidentialite.html) est à compléter : position, stockage local, et adresse IP vue par les fournisseurs de cartes.
 
 ---
 
-## 8. Phases
+## 9. Phases
 
 Chaque phase peut être mise en ligne seule. Le lien vers `/app/` n'apparaît sur le site qu'à la phase 7.
 
 ### Phase 1 : socle et essai sur Android
 Manifeste, coquille, service worker, build, redirection `www`. Une balade fixe est téléchargée avec sa carte et ses sons.
-**Terminée quand** : en mode avion, sur un téléphone Android avec Chrome, l'application installée s'ouvre, affiche la carte et la position, et lit un son, y compris écran verrouillé. Une adresse de test est alors donnée pour les premiers essais sur iPhone, qui ne bloquent pas la suite.
+**Terminée quand** : en mode avion, sur un téléphone Android avec Chrome, l'application installée s'ouvre, affiche la carte et la position, et lit un son, y compris écran verrouillé. Une adresse de test est alors donnée pour les premiers essais sur iPhone, qui ne bloquent pas la suite. Les temps du §6.1 sont mesurés sur ce téléphone, et les cibles ajustées.
 
 ### Phase 2 : code partagé
 Extraction des modules du §2.2, et passage de `/rando/` et de la fiche publique sur ces modules. Plotly est retiré.
@@ -332,26 +403,27 @@ Extraction des modules du §2.2, et passage de `/rando/` et de la fiche publique
 
 ### Phase 4 : la balade
 Fiche, carte, points d'intérêt, lecteur, profil d'altitude.
-**Terminée quand** : une vraie balade commentée a été faite en mode avion du début à la fin, avec un relevé de la batterie.
+**Terminée quand** : une vraie balade commentée a été faite en mode avion du début à la fin, avec un relevé de la batterie ; l'application, fermée en route, rouvre sur la carte au bon endroit.
 
 ### Phase 5 : liste et carte des balades
 Écran `/rando/` dans l'application, puis améliorations du §4.
-**Terminée quand** : la recherche et les filtres fonctionnent sans réseau dans l'application.
+**Terminée quand** : la recherche et les filtres fonctionnent sans réseau dans l'application, en moins de 0,1 s.
 
 ### Phase 6 : accueil, réglages, partage, informations
-**Terminée quand** : chaque ligne du tableau §1 est couverte.
+**Terminée quand** : chaque ligne du tableau §1 est couverte, et le nombre de touches du §6.3 est respecté.
 
 ### Phase 7 : ouverture au public
-Bouton sur les fiches publiques, page d'installation, menu, statistiques, règles de confidentialité, message à OpenTopoMap pour signaler l'usage, comme il le demande.
+Essai avec cinq personnes (§6.5) et corrections, puis bouton sur les fiches publiques, page d'installation, menu, statistiques, règles de confidentialité.
 
 ---
 
-## 9. Vérifications
+## 10. Vérifications
 
 - **Application : Chrome seulement**, sur Android, dans l'onglet et installée. Entre deux essais sur téléphone, Chrome sur ordinateur avec un écran simulé de 360 et 430 px.
 - **iPhone : essais faits par Cédric**, en détail. À vérifier en priorité : son avec l'écran verrouillé, position, installation, avertissement dans Safari, balades encore présentes après plusieurs jours.
 - **Pages publiques modifiées par le code partagé** (`/`, `/rando/`, fiches) : Chrome, et Firefox en thème sombre, car leurs visiteurs utilisent tous les navigateurs.
 - **Enveloppe convexe** : test automatique sur les 1482 balades. Chaque point du tracé et chaque tuile de l'intérieur sont couverts.
+- **Rapidité** : à la fin de chaque phase, temps du §6.1 relevés sur le téléphone, et sur ordinateur avec Lighthouse, réseau et processeur ralentis. Une cible manquée est corrigée avant la phase suivante.
 - **Balades types** : une courte commentée, une sans altitudes, une de plus de 20 km, la plus lourde (25 Mo), celle qui a le plus de tuiles (`94jt3LZ`, 81 km, 3 177 tuiles), une boucle large et une balade en aller simple.
 - **Mise à jour** : publier une nouvelle version avec des balades téléchargées. Elles doivent toutes être encore là.
 - **Accessibilité** : clavier, lecteur d'écran, textes agrandis, contraste en plein soleil.
@@ -359,7 +431,7 @@ Bouton sur les fiches publiques, page d'installation, menu, statistiques, règle
 
 ---
 
-## 10. Décisions et questions
+## 11. Décisions et questions
 
 ### Décisions prises (2026-12-31)
 - Adresse : `decouverto.fr/app/`.
@@ -368,6 +440,7 @@ Bouton sur les fiches publiques, page d'installation, menu, statistiques, règle
 - OpenStreetMap : `openstreetmap.org` en ligne, `openstreetmap.de` pour le téléchargement, sous le seul nom « OpenStreetMap ».
 - Thunderforest : en ligne seulement, sans téléchargement, pour rester sur l'offre gratuite.
 - Carte téléchargée : enveloppe convexe du tracé, avec une tuile de marge.
+- Images : les originaux, sans copie réduite.
 - Code partagé avec le site autant que possible, côté serveur en priorité.
 - iPhone sans installation : avertir, puis laisser télécharger.
 - L'application web est utilisable dans le navigateur, sans installation. Écrans optimisés pour le téléphone.
@@ -381,7 +454,7 @@ Aucune pour commencer la phase 1.
 
 ---
 
-## 11. Fichiers concernés
+## 12. Fichiers concernés
 
 | Fichier | Changement |
 |---|---|
@@ -402,7 +475,7 @@ Aucune pour commencer la phase 1.
 
 ---
 
-## 12. Sources
+## 13. Sources
 
 - Cartes : [OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/), [OpenStreetMap DE](https://openstreetmap.de/germanstyle/), [OpenTopoMap](https://opentopomap.org/about), [Thunderforest, conditions](https://www.thunderforest.com/terms/) et [tarifs](https://www.thunderforest.com/pricing/), [OpenStreetMap France](https://www.openstreetmap.fr/usage/), [limites d'usage IGN](https://cartes.gouv.fr/aide/fr/guides-utilisateur/utiliser-les-services-de-la-geoplateforme/limites-d-usage/)
 - Stockage : [WebKit](https://webkit.org/blog/14403/updates-to-storage-policy/), [MDN](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria), [stockage séparé sur iPhone, WebKit 181849](https://bugs.webkit.org/show_bug.cgi?id=181849)
