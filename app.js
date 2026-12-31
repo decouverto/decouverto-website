@@ -35,6 +35,18 @@ if (app.get('env') === 'development') {
     app.use(logger('dev'));
 } else {
     app.use(compress());
+    // minifyTemplate sends an error as if it were the page, with status 200, and browsers keep it:
+    // errors go to the error handler instead, before minifyTemplate sees them
+    app.use(function (req, res, next) {
+        var render = res.render;
+        res.render = function (view, locals, callback) {
+            render.call(this, view, locals, function (err, html) {
+                if (err) return req.next(err);
+                callback(null, html);
+            });
+        };
+        next();
+    });
     app.use(minifyTemplate());
 }
 
@@ -189,9 +201,11 @@ if (app.get('env') === 'development') {
 // production error handler
 // no stacktraces leaked to user
 app.use(function (err, req, res, next) {
+    if (!err.status) console.error(err);
     res.status(err.status || 500);
     res.render('error', {
-        message: err.message,
+        // The message of an unexpected error can hold lines of the code
+        message: err.status ? err.message : 'Une erreur est survenue. Réessayez dans quelques minutes.',
         status: err.status || 500,
         error: {}
     });

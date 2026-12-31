@@ -19,6 +19,8 @@ async function install() {
     await Promise.all(FILES.map(async function (file) {
         var res = await fetch(file, { cache: 'reload' });
         if (!res.ok) throw new Error(file + ': ' + res.status);
+        // Anything else stored as the page would replace the app until the next version
+        if (file === PAGE && !/^text\/html/.test(res.headers.get('Content-Type'))) throw new Error(file + ' is not a page');
         await cache.put(file, res);
     }));
     // The app is useful without it: this one can fail
