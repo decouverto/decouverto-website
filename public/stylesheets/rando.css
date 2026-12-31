@@ -3,6 +3,14 @@
 :root {
     --red: #dc3133;
     --red-dark: #b02525;
+    /* The app changes these ones in its dark theme */
+    --surface: #fff;
+    --text: #000;
+    --text-soft: #444;
+    --soft: #f1f1f1;
+    --button: #f6f6f6;
+    --line: #cacaca;
+    --link: var(--red-dark);
     /* Height of the navigation bar, which stays at the top of the window */
     --nav: 47px;
 }
@@ -119,8 +127,9 @@
 /* Filters */
 .filters {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
     gap: .75rem 1rem;
+    align-items: end;
     margin-top: 1.25rem;
 }
 
@@ -137,15 +146,47 @@
     padding: 0 .75rem;
     border: 2px solid #777;
     border-radius: 0;
-    background-color: #fff;
+    background-color: var(--surface);
     box-shadow: none;
-    color: #000;
+    color: var(--text);
     font: inherit;
     font-size: 1.05rem;
 }
 
+.filters button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .45rem;
+    height: 2.75rem;
+    padding: 0 1rem;
+    border: 2px solid var(--red);
+    background: var(--surface);
+    color: var(--link);
+    font: inherit;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.filters button:hover,
+.filters button[aria-pressed="true"] {
+    background: var(--red);
+    color: #fff;
+}
+
+.filters button:disabled {
+    opacity: .6;
+}
+
+.filters__message {
+    margin-top: .75rem;
+    font-weight: 600;
+}
+
 .filters select:focus-visible,
-.filters input:focus-visible {
+.filters input:focus-visible,
+.filters button:focus-visible {
     outline: 3px solid #168ff9;
     outline-offset: 1px;
 }
@@ -157,8 +198,8 @@
 }
 
 .filters option {
-    background: #fff;
-    color: #000;
+    background: var(--surface);
+    color: var(--text);
 }
 
 .themes-links {
@@ -178,7 +219,7 @@
     min-height: 4rem;
     margin-top: 1rem;
     padding: .5rem 0;
-    background: #fff;
+    background: var(--surface);
     scroll-margin-top: var(--nav);
 }
 
@@ -236,7 +277,7 @@
     min-height: 3.75rem;
     margin-bottom: .75rem;
     padding: .5rem .9rem;
-    background: #f1f1f1;
+    background: var(--soft);
 }
 
 .area p {
@@ -256,6 +297,7 @@
     height: 0;
 }
 
+.filters svg,
 .area svg,
 .map-back svg,
 .walk-card__actions svg {
@@ -364,8 +406,8 @@
     display: flex;
     flex-direction: column;
     padding: .9rem 1rem 0;
-    border: 1px solid rgba(0, 0, 0, .2);
-    background: #fff;
+    border: 1px solid var(--line);
+    background: var(--surface);
 }
 
 .walk-card:hover {
@@ -383,11 +425,11 @@
 }
 
 .walk-card__title {
-    color: #000;
+    color: var(--text);
 }
 
 .walk-card__title:hover {
-    color: var(--red-dark);
+    color: var(--link);
     text-decoration: underline;
 }
 
@@ -397,8 +439,8 @@
     flex-wrap: wrap;
     gap: 1px;
     margin: auto -1rem 0;
-    border-top: 1px solid rgba(0, 0, 0, .2);
-    background: #cacaca;
+    border-top: 1px solid var(--line);
+    background: var(--line);
 }
 
 .walk-card__actions > * {
@@ -410,8 +452,8 @@
     min-height: 2.9rem;
     padding: .3rem .6rem;
     border: 0;
-    background: #f6f6f6;
-    color: var(--red-dark);
+    background: var(--button);
+    color: var(--link);
     font: inherit;
     font-weight: 600;
     white-space: nowrap;
@@ -475,11 +517,20 @@
     margin: .3rem 0;
 }
 
+.walk-card__away {
+    color: var(--link);
+    font-weight: 600;
+}
+
+.walk-card__away[hidden] {
+    display: none;
+}
+
 .walk-card__description {
     display: -webkit-box;
     margin: .4rem 0 .9rem;
     overflow: hidden;
-    color: #444;
+    color: var(--text-soft);
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
     line-clamp: 3;

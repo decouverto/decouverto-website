@@ -1,9 +1,10 @@
-// The map of the walks: one marker per walk, bubble and route on click, bubble hidden while dragging,
-// choice of the background. It loads by itself when the visitor gets near it: OpenLayers is heavy.
+// The map of the walks: one marker per walk, or one for a group of near walks when the map shows a large area,
+// bubble and route on click, bubble hidden while dragging, choice of the background. It loads by itself when the visitor gets near it: OpenLayers is heavy.
 // Bundled in the script of each page that shows it.
 var addBackgrounds = require('./backgrounds.js');
 var createRouteStyle = require('./route-style.js');
-var loadScript = require('./load-script.js');
+var loadOpenLayers = require('./load-ol.js');
+var createNumberMarker = require('./number-marker.js');
 
 // A walk shown from the list: first its surroundings, then its route
 var WALK_ZOOM = 13;
@@ -12,20 +13,27 @@ var ROUTE_ZOOM = 15;
 var MARGIN = 20;
 var MARGIN_TOP = 65;
 var BUBBLE_GAP = 46;
+// Below this zoom, the markers closer than GROUP_SIZE pixels are grouped
+var GROUP_ZOOM = 12;
+var GROUP_SIZE = 38;
+// Around the visitor
+var AROUND_ZOOM = 11;
 
-function loadStyles() {
-    var link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = '/stylesheets/ol.css';
-    // Before the styles of the page, which adjust it
-    document.head.insertBefore(link, document.head.firstChild);
-}
-
-function createMap(target, backgroundButtons, walks, on) {
+function createMap(target, backgroundButtons, walks, on, links) {
     var ol = window.ol;
     var markerStyle = new ol.style.Style({
         image: new ol.style.Icon({ anchor: [0.5, 35], anchorXUnits: 'fraction', anchorYUnits: 'pixels', opacity: 0.75, src: '/images/marker_icon.png' })
     });
+    var groupStyles = {};
+    function createGroupStyle(count) {
+        if (!groupStyles[count]) {
+            groupStyles[count] = new ol.style.Style({
+                image: createNumberMarker({ text: String(count), radius: count < 10 ? 13 : count < 100 ? 16 : 20, fill: '#dc3133', colour: '#fff', edge: '#fff', size: 14 })
+            });
+        }
+        return groupStyles[count];
+    }
+
     var barycentre = [0, 0];
     var features = new Map();
     walks.forEach(function (walk) {
@@ -36,11 +44,19 @@ function createMap(target, backgroundButtons, walks, on) {
             id: walk.id,
             title: walk.title + ' (' + walk.dist + ' km)'
         });
-        feature.setStyle(markerStyle);
         features.set(walk.id, feature);
     });
     var markers = new ol.source.Vector({ features: Array.from(features.values()) });
     var route = new ol.source.Vector();
+    // The walk that is shown stays out of the groups
+    var shown = new ol.source.Vector();
+    var shownWalk = null;
+    var groups = new ol.source.Cluster({
+        distance: GROUP_SIZE,
+        source: markers,
+        geometryFunction: function (feature) { return feature === shownWalk ? null : feature.getGeometry(); }
+    });
+    var visitor = new ol.source.Vector();
 
     var center = ol.proj.fromLonLat(barycentre);
     var view = new ol.View({ center: center, zoom: 8 });
@@ -51,7 +67,21 @@ function createMap(target, backgroundButtons, walks, on) {
         logo: false,
         layers: [
             new ol.layer.Vector({ source: route, style: createRouteStyle() }),
-            new ol.layer.Vector({ source: markers })
+            new ol.layer.Vector({
+                source: groups,
+                style: function (group) {
+                    var count = group.get('features').length;
+                    // From close, several walks can still have the same start: one marker, and a walk at each click
+                    return count > 1 && groups.getDistance() ? createGroupStyle(count) : markerStyle;
+                }
+            }),
+            new ol.layer.Vector({ source: shown, style: markerStyle }),
+            new ol.layer.Vector({
+                source: visitor,
+                style: new ol.style.Style({
+                    image: new ol.style.Circle({ radius: 8, fill: new ol.style.Fill({ color: '#168ff9' }), stroke: new ol.style.Stroke({ color: '#fff', width: 3 }) })
+                })
+            })
         ],
         view: view,
         controls: ol.control.defaults({ attribution: false }).extend([new ol.control.Attribution({ collapsible: false })])
@@ -59,7 +89,11 @@ function createMap(target, backgroundButtons, walks, on) {
 
     var bubble = document.createElement('div');
     bubble.className = 'popover';
-    bubble.innerHTML = '<h3>Balade</h3><a target="_blank" rel="noopener"></a>';
+    bubble.innerHTML = '<h3>Balade</h3><a></a>';
+    if (links.isNewTab) {
+        bubble.lastChild.target = '_blank';
+        bubble.lastChild.rel = 'noopener';
+    }
     var popup = new ol.Overlay({ element: bubble, positioning: 'bottom-center', offset: [0, -46] });
     map.addOverlay(popup);
     // The wheel zooms over the bubble too: OpenLayers keeps its events away from the map
@@ -68,10 +102,18 @@ function createMap(target, backgroundButtons, walks, on) {
         map.getViewport().dispatchEvent(new WheelEvent('wheel', event));
     });
 
-    // The centre of the marker is a hole in its image: a click there counts too
-    function findMarker(pixel) {
-        function hasTitle(feature) { return feature.get('title') && feature; }
-        return map.forEachFeatureAtPixel(pixel, hasTitle) || map.forEachFeatureAtPixel(pixel, hasTitle, { hitTolerance: 6 });
+    // The walks of the marker at this place. The centre of the marker is a hole in its image: a click there counts too
+    function findWalks(pixel) {
+        function getWalks(feature) { return feature.get('features') || (feature.get('title') && [feature]); }
+        return map.forEachFeatureAtPixel(pixel, getWalks) || map.forEachFeatureAtPixel(pixel, getWalks, { hitTolerance: 6 });
+    }
+
+    function setShownWalk(feature) {
+        if (feature === shownWalk) return;
+        shownWalk = feature;
+        shown.clear();
+        if (feature) shown.addFeature(feature);
+        groups.refresh();
     }
 
     // The last view that the page has set: any other one comes from the visitor
@@ -85,6 +127,8 @@ function createMap(target, backgroundButtons, walks, on) {
     }
     setView(function () {});
     map.on('moveend', function () {
+        var distance = view.getZoom() < GROUP_ZOOM ? GROUP_SIZE : 0;
+        if (groups.getDistance() !== distance) groups.setDistance(distance);
         var isOwn = getKey() === ownView;
         if (!isOwn) ownView = null; // the visitor may come back to the same view
         on.move(isOwn);
@@ -99,6 +143,7 @@ function createMap(target, backgroundButtons, walks, on) {
         select(undefined);
         route.clear();
         popup.setPosition(undefined);
+        setShownWalk(null);
     }
 
     // The closest view where the route and the bubble above its start are whole, under the button of the page
@@ -124,7 +169,8 @@ function createMap(target, backgroundButtons, walks, on) {
         var id = feature.get('id');
         route.clear();
         select(id);
-        bubble.lastChild.href = '/rando/' + id;
+        setShownWalk(feature);
+        bubble.lastChild.href = links.getAddress(id);
         bubble.lastChild.textContent = feature.get('title');
         bubble.style.display = '';
         popup.setPosition(feature.getGeometry().getCoordinates());
@@ -140,13 +186,21 @@ function createMap(target, backgroundButtons, walks, on) {
     }
 
     map.on('click', function (event) {
-        var feature = findMarker(event.pixel);
-        if (!feature) {
+        var found = findWalks(event.pixel);
+        if (!found) {
             // The bubble stays, only the route goes away
             route.clear();
             select(undefined);
             return;
         }
+        if (found.length > 1 && groups.getDistance()) {
+            // A group opens: like a zoom of the visitor, which the list follows
+            var extent = ol.extent.createEmpty();
+            found.forEach(function (feature) { ol.extent.extend(extent, feature.getGeometry().getExtent()); });
+            view.fit(extent, { size: map.getSize(), padding: [60, 40, 40, 40], maxZoom: GROUP_ZOOM + 1, duration: 250 });
+            return;
+        }
+        var feature = found[(found.indexOf(features.get(selected)) + 1) % found.length];
         setView(function () { view.setCenter(feature.getGeometry().getCoordinates()); });
         open(feature, function (extent) { view.fit(extent, { size: map.getSize(), maxZoom: view.getZoom() }); });
     });
@@ -155,21 +209,26 @@ function createMap(target, backgroundButtons, walks, on) {
             bubble.style.display = 'none';
             return;
         }
-        map.getTargetElement().style.cursor = findMarker(event.pixel) ? 'pointer' : '';
+        map.getTargetElement().style.cursor = findWalks(event.pixel) ? 'pointer' : '';
     });
 
-    addBackgrounds(map, backgroundButtons, { setView: setView });
+    var backgrounds = addBackgrounds(map, backgroundButtons, { setView: setView, selected: links.background });
+
+    // The element can change its size, or be hidden for a while: the map then keeps the last size that it had
+    if (window.ResizeObserver) {
+        new ResizeObserver(function () { if (target.clientWidth && target.clientHeight) map.updateSize(); }).observe(target);
+    }
 
     return {
         // ids of the walks to show, or null for all of them. isFixed: the map does not move
         show: function (ids, isFixed) {
             unselect();
-            var shown = ids ? ids.map(function (id) { return features.get(id); }).filter(Boolean) : Array.from(features.values());
+            var wanted = ids ? ids.map(function (id) { return features.get(id); }).filter(Boolean) : Array.from(features.values());
             markers.clear(true);
-            markers.addFeatures(shown);
+            markers.addFeatures(wanted);
             if (isFixed) return;
             setView(function () {
-                if (ids && shown.length) {
+                if (ids && wanted.length) {
                     view.fit(markers.getExtent(), { size: map.getSize(), padding: [60, 40, 30, 40], maxZoom: 13 });
                 } else if (!ids) {
                     view.setCenter(center);
@@ -187,6 +246,17 @@ function createMap(target, backgroundButtons, walks, on) {
             });
             open(feature, function (extent) { fitWithBubble(extent, feature.getGeometry().getCoordinates()); });
         },
+        // Shows where the visitor is, with what is around. Without position: forgets it
+        setVisitor: function (position) {
+            visitor.clear();
+            if (!position) return;
+            var place = ol.proj.fromLonLat([position.longitude, position.latitude]);
+            visitor.addFeature(new ol.Feature(new ol.geom.Point(place)));
+            setView(function () {
+                view.setCenter(place);
+                view.setZoom(AROUND_ZOOM);
+            });
+        },
         // ids of the walks that start in the visible part of the map
         getVisible: function () {
             return new Set(markers.getFeaturesInExtent(view.calculateExtent(map.getSize())).map(function (feature) { return feature.get('id'); }));
@@ -201,30 +271,35 @@ function createMap(target, backgroundButtons, walks, on) {
                 view.setCenter(last.center);
                 view.setResolution(last.resolution);
             });
-        }
+        },
+        setBackground: backgrounds.select
     };
 }
 
-// target: element of the map; backgroundButtons: element with the buttons that change the background;
+// target: element of the map; backgroundButtons: element with the buttons that change the background, or null;
 // getWalks: function that returns the promise of [{ id, title, dist, latitude, longitude }]
 // on.move(isOwn): the map has moved, by itself (isOwn) or by the visitor; on.select(id): a walk is shown, or none
-module.exports = function (target, backgroundButtons, getWalks, on) {
+// links.getAddress(id): address of a walk; links.isNewTab: opens it in another tab; links.background: first background
+module.exports = function (target, backgroundButtons, getWalks, on, links) {
     var map;
     var isAsked = false;
     var waiting = null; // what to show when the map is loaded
     var waitingWalk = null;
+    var waitingVisitor = null;
+    links = Object.assign({ getAddress: function (id) { return '/rando/' + id; }, isNewTab: true }, links);
     on = Object.assign({ move: function () {}, select: function () {} }, on);
 
     function load() {
         if (isAsked) return;
         isAsked = true;
-        loadStyles();
-        Promise.all([getWalks(), window.ol || loadScript('/javascripts/ol.js')]).then(function (results) {
-            map = createMap(target, backgroundButtons, results[0], on);
+        Promise.all([getWalks(), loadOpenLayers()]).then(function (results) {
+            map = createMap(target, backgroundButtons, results[0], on, links);
             if (waiting) map.show(waiting);
+            if (waitingVisitor) map.setVisitor(waitingVisitor);
             if (waitingWalk) map.focus(waitingWalk);
         }).catch(function (err) {
             console.error(err);
+            isAsked = false; // to try again when the map is asked for
             target.innerHTML = '<p class="map-message" role="status">La carte n’a pas pu être chargée. Vérifiez votre connexion et rechargez la page.</p>';
         });
     }
@@ -251,8 +326,16 @@ module.exports = function (target, backgroundButtons, getWalks, on) {
             if (map) map.focus(id);
             else load();
         },
+        setVisitor: function (position) {
+            waitingVisitor = position;
+            if (map) map.setVisitor(position);
+        },
         getVisible: function () { return map.getVisible(); },
         getView: function () { return map ? map.getView() : null; },
-        setView: function (last) { map.setView(last); }
+        setView: function (last) { map.setView(last); },
+        setBackground: function (id) {
+            links.background = id;
+            if (map) map.setBackground(id);
+        }
     };
 };

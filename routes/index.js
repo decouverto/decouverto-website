@@ -1,7 +1,6 @@
 var express = require('express');
 var router = express.Router();
 var cache = require('../libs/template-cache.js');
-var existsFile = require('exists-file');
 var path = require('path');
 var cleanString = require('get-clean-string')('-', { '\'': '-' });
 var readMusicCover = require('../libs/read-music-cover.js');
@@ -9,6 +8,7 @@ var documentCategories = require('../public/data/document-categories.json');
 var themeTiles = require('../public/data/theme-tiles.json');
 var getHomePage = require('../libs/home-page.js');
 var getWalksList = require('../libs/walks-list.js');
+var walkFiles = require('../libs/walk-files.js');
 var format = require('../libs/format.js');
 var newest = require('../libs/newest.js');
 
@@ -68,6 +68,17 @@ router.get('/rando/liste.json', cache(HALF_HOUR, true), function (req, res, next
             })
         });
     }).catch(next);
+});
+
+/* GET the files of a walk with their sizes, for the app that downloads them */
+router.get('/rando/:id/fichiers.json', function (req, res, next) {
+    req.app.walks.get('id', req.params.id, function (err, walk) {
+        if (err) return next(err);
+        walkFiles.list(walk.id).then(function (list) {
+            res.setHeader('Cache-Control', 'no-cache');
+            res.json(list);
+        }).catch(next);
+    });
 });
 
 /* GET sector page */
@@ -248,16 +259,11 @@ router.get('/rando/:id', function (req, res, next) {
         res.locals.walk = data;
         res.locals.sectorLink = cleanString(res.locals.walk.zone);
         res.locals.themeLink = cleanString(res.locals.walk.theme);
-        var p = path.resolve(__dirname, '../walks/', req.params.id + '/index.json');
-        existsFile(p, function (err, exists) {
-            if (!err && exists) {
-                res.locals.decompressedFile = require(p);
-            } else {
-                res.locals.decompressedFile = false;
-            }
+        walkFiles.read(req.params.id).then(function (walk) {
+            res.locals.decompressedFile = walk || false;
             res.render('preview');
             req.app.stats.add(req.params.id + '-prev', function () { });
-        });
+        }).catch(next);
     });
 });
 
@@ -271,15 +277,10 @@ router.get('/rando/:id/gpx-download', function (req, res, next) {
         res.locals.walk = data;
         res.locals.sectorLink = cleanString(res.locals.walk.zone);
         res.locals.themeLink = cleanString(res.locals.walk.theme);
-        var p = path.resolve(__dirname, '../walks/', req.params.id + '/index.json');
-        existsFile(p, function (err, exists) {
-            if (!err && exists) {
-                res.locals.decompressedFile = require(p);
-            } else {
-                res.locals.decompressedFile = false;
-            }
+        walkFiles.read(req.params.id).then(function (walk) {
+            res.locals.decompressedFile = walk || false;
             res.render('gpx-download');
-        });
+        }).catch(next);
     });
 });
 

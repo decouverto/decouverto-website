@@ -1,11 +1,7 @@
 // The nearest walks. The position stays in the browser.
-var COUNT = 5;
+var distance = require('../shared/distance.js');
 
-function distance(a, b) {
-    var rad = Math.PI / 180;
-    var x = (b.longitude - a.longitude) * rad * Math.cos((a.latitude + b.latitude) / 2 * rad);
-    return 6371 * Math.hypot(x, (b.latitude - a.latitude) * rad);
-}
+var COUNT = 5;
 
 function describe(walk, away) {
     var item = document.createElement('li');
@@ -15,7 +11,7 @@ function describe(walk, away) {
     var length = document.createElement('span');
     link.href = '/rando/' + walk.id;
     title.textContent = walk.title;
-    details.textContent = 'Départ à ' + (away < 10 ? away.toFixed(1).replace('.', ',') : Math.round(away)) + ' km de vous';
+    details.textContent = 'Départ à ' + distance.format(away) + ' de vous';
     length.className = 'km';
     length.textContent = walk.dist + ' km';
     link.append(title, details, length);
@@ -40,7 +36,7 @@ module.exports = function (getWalks) {
                 var list = document.createElement('ol');
                 list.className = 'list';
                 walks.map(function (walk) {
-                    return { walk: walk, away: distance(position.coords, walk) };
+                    return { walk: walk, away: distance.between(position.coords, walk) };
                 }).sort(function (a, b) {
                     return a.away - b.away;
                 }).slice(0, COUNT).forEach(function (el) {

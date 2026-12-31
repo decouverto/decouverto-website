@@ -1,6 +1,6 @@
 # Plan d'implémentation : application web Découverto (PWA)
 
-> Statut : **plan seulement, rien n'est codé**.
+> Statut : **phases 1 à 6 codées** le 2026-12-31, essayées sur ordinateur avec Chrome (écran de téléphone simulé). **La phase 7 n'est pas commencée**, et les essais sur de vrais téléphones restent à faire (§9).
 > Rédigé le 2026-12-31. Référence : l'application native, dépôt `les-balades-de-decouverto-ios-new`.
 > Mis à jour le même jour : code partagé avec le site, OpenTopoMap par défaut, carte téléchargée à l'intérieur de la boucle, essais sur Chrome.
 > Les mesures de ce document ont été faites ce jour-là sur la copie locale de `walks/` (1482 balades).
@@ -51,13 +51,13 @@ Page /app/ (une seule coquille HTML, plusieurs écrans)
   ├─ Cache Storage
   │    ├─ coquille-<empreinte>   HTML, JS, CSS, OpenLayers, polices, icônes
   │    ├─ donnees                /rando/liste.json
-  │    └─ balade-<id>            fichiers ET tuiles d'une balade
-  └─ IndexedDB « decouverto »
-       ├─ balades                fiche, version, fond de carte, état, taille
-       └─ reglages               couleur, flèche, fond de carte
+  │    └─ balade/<id>/<version>/<fond>   fichiers ET tuiles d'une balade
+  ├─ IndexedDB « decouverto »
+  │    └─ balades                fiche, version, fond de carte, état, taille
+  └─ localStorage                réglages, balade en cours
 ```
 
-- **Un cache par balade**, tuiles comprises : supprimer une balade revient à supprimer son cache. Deux balades voisines gardent chacune leurs tuiles, comme dans l'application native.
+- **Un cache par balade**, tuiles comprises : supprimer une balade revient à supprimer son cache. Une mise à jour se prépare dans un second cache, qui remplace le premier une fois complet. Deux balades voisines gardent chacune leurs tuiles, comme dans l'application native.
 - **Pas de framework ni de Workbox** : JavaScript simple empaqueté par esbuild, comme le reste du site. Les règles de cache tiennent dans un petit fichier.
 - **OpenLayers 4.6.5** ([public/javascripts/ol.js](public/javascripts/ol.js), 543 ko) est conservé. **Plotly (4,7 Mo) n'est pas utilisé** : le profil est dessiné en SVG.
 
@@ -72,7 +72,7 @@ Principe : **avec du réseau, l'application lit les mêmes adresses que le site.
 | Liste, thèmes, secteurs | `GET /rando/liste.json`, [libs/walks-list.js](libs/walks-list.js) | Existe, inchangé |
 | Tracé, sons, images | `/walks/<id>/...` | Existe, inchangé |
 | Altitudes | `GET /api/walks/<id>/elevation`, [libs/get-elevation.js](libs/get-elevation.js) | Existe, inchangé |
-| Fichiers et taille d'une balade | `GET /rando/<id>/fichiers.json`, `libs/walk-files.js` | **Nouveau**, dans [routes/index.js](routes/index.js), utilisé aussi par la fiche publique |
+| Fichiers et taille d'une balade | `GET /rando/<id>/fichiers.json`, [libs/walk-files.js](libs/walk-files.js) | **Ajouté**, dans [routes/index.js](routes/index.js), utilisé aussi par la fiche publique |
 | Textes, statistiques | [metas.json](metas.json), `app.stats` | Existent |
 
 **Côté navigateur** : le code passe dans `public/javascripts/shared/`, et le site l'utilise aussi.
@@ -85,6 +85,8 @@ Principe : **avec du réseau, l'application lit les mêmes adresses que le site.
 | `elevation.js` : calcul et dessin du profil | `preview/index.js` et application native | Fiche publique, application |
 | `map-sources.js` : fonds de carte et mentions | `walks-map.js`, `preview/index.js` | Toutes les cartes |
 | `distance.js` | `home/nearby.js` | Accueil du site, `/rando/`, application |
+| `backgrounds.js` : choix du fond | Existe | Toutes les cartes |
+| `walks-data.js`, `load-ol.js`, `number-marker.js` : lecture de la liste, chargement d'OpenLayers, repères numérotés | `rando/index.js`, nouveau | `/rando/`, application |
 
 Les morceaux de page (`walk-card.ejs`, icônes) et les styles de `/rando/` sont partagés de la même façon.
 
@@ -113,7 +115,7 @@ Portée : `/app/`. Il ne contrôle donc aucune page publique du site.
 - l'installation relit chaque fichier avec `cache: 'reload'`, pour ne pas reprendre une ancienne copie ;
 - `sw.js` est envoyé avec `Cache-Control: no-cache` ;
 - la nouvelle version attend. Un bandeau propose « Mettre à jour », jamais sur l'écran de la carte ;
-- l'activation supprime les anciennes coquilles, **jamais** les caches `balade-*`.
+- l'activation supprime les anciennes coquilles, **jamais** les caches `balade/*`.
 
 ### 2.5 Une seule origine
 
@@ -152,7 +154,7 @@ Portée : `/app/`. Il ne contrôle donc aucune page publique du site.
 
 - Titre, longueur, thème et description viennent de `/rando/liste.json`, comme pour la liste.
 - L'identifiant est cherché dans `app.walks` avant toute lecture du disque.
-- `version` est une empreinte des noms, tailles et dates des fichiers.
+- `version` est une empreinte des noms, tailles et dates des fichiers, **sauf les altitudes** : elles peuvent être créées après coup, sans que la balade ait changé.
 - Si un fichier cité par `index.json` manque, la réponse est une erreur 503 : pendant un « change-zip », le dossier est vidé puis rempli.
 - `libs/walk-files.js` lit `index.json` avec `fs`. La fiche publique l'utilise aussi : elle le lit aujourd'hui avec `require`, qui garde l'ancienne version en mémoire jusqu'au redémarrage.
 
@@ -180,11 +182,11 @@ L'enveloppe contient toujours l'intérieur de la boucle, et aussi le creux des t
 | Tuiles par balade | Médiane | 90 % des balades | 99 % des balades | Maximum |
 |---|---|---|---|---|
 | Application native (rectangle, zoom 18) | 979 | jusqu'à 2 370 | jusqu'à 14 070 | 64 234 |
-| Application web (enveloppe convexe et marge) | **139** | jusqu'à **221** | jusqu'à **747** | 3 177 |
+| Application web (enveloppe convexe et marge) | **138** | jusqu'à **221** | jusqu'à **747** | 3 177 |
 
 - La marge est d'au moins 400 m autour de l'enveloppe au zoom 16, et 200 m au zoom 17.
 - Au-delà, la carte agrandit la tuile disponible du zoom inférieur au lieu de laisser un carré vide.
-- **Poids estimé avec OpenTopoMap** : environ 3 Mo pour une balade médiane, 16 Mo pour 99 % des balades, 65 Mo pour la plus longue (81 km). L'estimation part d'une tuile mesurée par zoom : à affiner pendant la phase 2.
+- **Poids estimé de la carte** avec OpenTopoMap : 3,6 Mo pour une balade médiane, 16 Mo pour 99 % des balades, 69 Mo pour la plus longue (81 km). OpenStreetMap pèse environ moitié moins, CyclOSM un peu plus. L'estimation part du poids moyen des tuiles à chaque zoom : mesuré sur une balade entière (107 tuiles) pour OpenTopoMap, sur une seule tuile par zoom pour les deux autres.
 - 10 balades dépassent 1 000 tuiles. L'application affiche leur taille et demande confirmation.
 - Le reste de la balade pèse 0,2 Mo en médiane, 5 Mo pour 90 % des balades, et 25 Mo au maximum.
 
@@ -256,6 +258,7 @@ L'écran reprend celui de `/rando/`. Le code est **partagé, pas copié** : une 
 
 ### 5.1 Carte
 - Tracé, repères des points d'intérêt, flèche du sens de départ, bouton « Dézoomer » : comme l'application native.
+- **Points dans l'ordre du tracé.** 120 des 230 balades à plusieurs points les listent dans un autre ordre que celui du chemin. Les numéros, le « prochain point » et les boutons précédent et suivant suivent le chemin, y compris quand on fait la boucle à l'envers.
 - Position en direct avec cercle de précision, et bouton « Me centrer ». La carte ne se recentre pas seule après un déplacement manuel.
 - Écran gardé allumé (Screen Wake Lock), désactivable dans les réglages.
 - Messages clairs si la position est refusée ou introuvable. Le GPS fonctionne sans réseau, mais la première position peut être longue.
@@ -288,7 +291,9 @@ SVG, avec le module partagé `elevation.js` : altitudes lissées, couleur selon 
 | Carte d'une balade téléchargée, tracé et fond visibles | moins de 1 s |
 | Lecture d'un son téléchargé | immédiate |
 
-**Poids mesurés, compressés** : liste des balades 91 ko, OpenLayers 158 ko, polices du site 54 ko. Budget pour le HTML, le CSS et le JavaScript de l'application, sans OpenLayers : **60 ko**. Le build affiche ce poids et échoue s'il est dépassé.
+**Premières mesures, sur ordinateur** avec Chrome, un processeur ralenti quatre fois et une 4G simulée : première visite 0,9 à 1,1 s, ouvertures suivantes 0,5 à 0,8 s, carte d'une balade téléchargée 0,4 à 1 s, recherche et filtres 0,05 à 0,15 s. **À mesurer encore sur un vrai téléphone.**
+
+**Poids mesurés, compressés** : liste des balades 91 ko, OpenLayers 158 ko, polices du site 54 ko. Budget pour le HTML, le CSS et le JavaScript de l'application, sans OpenLayers : **60 ko**. Il en utilise 44. Le build affiche ce poids et échoue s'il est dépassé.
 
 ### 6.2 Comment y arriver
 
@@ -371,7 +376,8 @@ La lecture audio écran verrouillé et la durée réelle de conservation ne sont
 ### 8.2 Build ([scripts/build.mjs](scripts/build.mjs))
 - `app` dans `bundles`, et `app` dans `stylesheets` ;
 - une cible `sw`, **exécutée après toutes les autres**, car elle calcule l'empreinte de leurs résultats. Les cibles tournent aujourd'hui toutes en parallèle. Sortie : `public/app/sw.js`, ajoutée au `.gitignore` ;
-- avec `--watch`, le service worker n'est pas enregistré, sauf demande explicite : il masquerait les changements.
+- avec `--watch`, le service worker n'est pas enregistré, sauf avec `--watch --sw` : il masquerait les changements ;
+- `THUNDERFOREST_KEY`, dans `.env`, ajoute le fond Thunderforest. Sans clé, il n'est pas proposé.
 
 ### 8.3 Serveur
 - `routes/app.js` : la coquille seulement, montée avant les sessions pour ne pas en créer une par visiteur. Les données viennent des routes du site (§2.2) ;
@@ -388,6 +394,16 @@ Les téléchargements de l'application native sont comptés sur les demandes de 
 ## 9. Phases
 
 Chaque phase peut être mise en ligne seule. Le lien vers `/app/` n'apparaît sur le site qu'à la phase 7.
+
+| Phase | Code | Reste à vérifier |
+|---|---|---|
+| 1. Socle | Fait | Téléphone Android en mode avion, son avec l'écran verrouillé, temps du §6.1. Il faut une adresse de test en HTTPS |
+| 2. Code partagé | Fait | Rien : mêmes distances, altitudes et listes qu'avant sur les pages comparées |
+| 3. Téléchargement | Fait | Un téléphone presque plein (le message est essayé avec un manque de place simulé) |
+| 4. La balade | Fait | Une vraie balade en mode avion, batterie, distance de 40 m autour d'un point |
+| 5. Liste et carte | Fait | Temps des filtres sur téléphone : autour de 0,1 s sur ordinateur ralenti |
+| 6. Accueil, réglages, partage | Fait | Rien |
+| 7. Ouverture au public | **Pas commencée** | |
 
 ### Phase 1 : socle et essai sur Android
 Manifeste, coquille, service worker, build, redirection `www`. Une balade fixe est téléchargée avec sa carte et ses sons.
@@ -450,7 +466,7 @@ Essai avec cinq personnes (§6.5) et corrections, puis bouton sur les fiches pub
 - Liste et exploration : sur la base de `/rando/`, améliorée.
 
 ### Questions ouvertes
-Aucune pour commencer la phase 1.
+Aucune avant les essais sur téléphone.
 
 ---
 
@@ -459,19 +475,20 @@ Aucune pour commencer la phase 1.
 | Fichier | Changement |
 |---|---|
 | `routes/app.js` | Nouveau : coquille de l'application |
-| `libs/walk-files.js` | Nouveau : fichiers d'une balade, pour l'application et la fiche publique |
-| `routes/index.js` | Modifié : `fichiers.json`, compteur de téléchargements, lecture de `index.json` |
+| `libs/walk-files.js`, `libs/app-shell.js` | Nouveaux : fichiers d'une balade, pour l'application et la fiche publique ; dessin de l'accueil |
+| `routes/index.js` | Modifié : `fichiers.json`, lecture de `index.json`. Phase 7 : compteur de téléchargements |
 | `views/app.ejs`, `views/includes/walks-browser.ejs` | Nouveaux : coquille, écran partagé |
 | `public/javascripts/app/` | Nouveau : routeur, écrans, téléchargement, enveloppe convexe, stockage, lecteur |
 | `public/javascripts/app/sw.js` | Nouveau : source du service worker |
-| `public/javascripts/shared/` : `walks-browser.js`, `walk-map.js`, `elevation.js`, `map-sources.js`, `distance.js` | Nouveaux : code partagé (§2.2) |
-| `public/stylesheets/app.css` | Nouveau |
+| `public/javascripts/shared/` : `walks-browser.js`, `walk-map.js`, `elevation.js`, `map-sources.js`, `distance.js`, `walks-data.js`, `load-ol.js`, `number-marker.js` | Nouveaux : code partagé (§2.2) |
+| `public/stylesheets/app.css`, `profile.css` | Nouveaux : application, profil d'altitude |
 | `app.js`, `Caddyfile`, `scripts/build.mjs`, `.gitignore` | Modifiés |
-| `public/manifest.json`, `public/icons/` | Modifiés |
+| `public/manifest.json`, `public/icons/`, `public/images/app/` | Modifiés ; captures d'écran de l'application |
 | `public/javascripts/rando/index.js`, `preview/index.js`, `home/nearby.js`, `shared/walks-map.js`, `views/walks.ejs` | Modifiés : utilisent le code partagé |
-| `public/javascripts/plotly.js` | Supprimé, une fois le profil partagé en place |
-| `views/preview.ejs`, `views/install-doc.ejs`, `views/includes/nav-bar.ejs` | Modifiés : liens vers l'application |
-| `bin/decouverto-website`, `tasks/send-stats.js` | Modifiés : statistiques |
+| `public/javascripts/plotly.js`, `preview/get-json.js` | Supprimés |
+| `views/preview.ejs` | Modifié : profil partagé. Phase 7 : bouton vers l'application |
+| `views/install-doc.ejs`, `views/includes/nav-bar.ejs` | Phase 7 : liens vers l'application |
+| `bin/decouverto-website`, `tasks/send-stats.js`, `public/regles-de-confidentialite.html` | Phase 7 : statistiques, confidentialité |
 
 ---
 

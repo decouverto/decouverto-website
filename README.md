@@ -30,6 +30,14 @@ IS_REPLICA=true
 ```
 
 
+### Map of the web app
+
+The app offers the Thunderforest map, online only, when it has a key. Without this line it does not show it:
+```dosini
+THUNDERFOREST_KEY=your_key
+```
+The key is written in the script of the app when it is built, so visitors can read it: use another key than the native app.
+
 ### MacOS 
 
 In order to start mongodb just use:
@@ -67,6 +75,14 @@ sudo docker exec -it decouverto-website-website-1 sh -c "npm run build"
 Without Docker: `npm install`, then `npm run build`. Add `-- --only=<name>` to build a single target (`home`, `rando`, `admin`, `css`...).
 
 While editing, `npm run code` restarts the server, rebuilds and reloads the browser on each change, on port 3000.
+
+## Web app
+
+`/app/` is the site as an app: it downloads walks and works without network (see `PLAN-PWA.md`). `npm run build` also makes its service worker, `public/app/sw.js`, which holds a hash of the files of the app: **build again after any change**, or phones keep the old version. The build fails if the app is heavier than 60 KB compressed.
+
+`npm run code` leaves the service worker out, because it would hide your changes. To try it while editing: `npm run serve -- --sw`. Position and service worker need HTTPS, except on `localhost`.
+
+## Texts and files
 
 The texts of the home page are in `metas.json` (`home_...`): change them in the admin, or in the file before starting the server. `libs/metas-defaults.js` gives the first value of each text, and the server adds the missing ones to the file when it starts. To add a text, also write it in the page with `text('home_...')`, and in the list of the admin: `public/javascripts/admin/site-texts.js`. The home page and the list of walks are generated again every 30 minutes: `/admin/preview/` shows the home page as it will be, without waiting.
 

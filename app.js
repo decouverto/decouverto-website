@@ -36,6 +36,9 @@ if (app.get('env') === 'development') {
     app.use(minifyTemplate());
 }
 
+// Before the static files, which browsers keep for days: the page of the app and its service worker must stay up to date
+app.use('/app', require('./routes/app'));
+
 // Unknown to this version of Express
 express.static.mime.define({ 'image/avif': ['avif'] });
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: 259200000, immutable: false }));

@@ -1,0 +1,1209 @@
+/* The app (views/app.ejs), after the styles that it shares with the page of the walks */
+@import "backgrounds.css";
+@import "profile.css";
+@import "rando.css";
+
+@font-face {
+    font-family: "Grenze Gotisch";
+    src: url(/fonts/grenze-gotisch.woff2) format("woff2");
+    font-weight: 500 900;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: Grenze;
+    src: url(/fonts/grenze-600.woff2) format("woff2");
+    font-weight: 600;
+    font-display: swap;
+}
+
+:root {
+    color-scheme: light dark;
+    --red-dark: #b5272b;
+    --sandstone: #8a2230;
+    --fir: #1d5230;
+    --meadow: #b8e994;
+    --granite: #3b3b3b;
+    --position: #168ff9;
+    --page: #fff;
+    --border: #000;
+    --post: #3b3b3b;
+    --danger: #b02525;
+    --nav: env(safe-area-inset-top);
+    /* Height of what stays at the bottom, set by javascripts/app/dock.js */
+    --dock: 4rem;
+    --title: Grenze, Georgia, serif;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --page: #242424;
+        --surface: #333;
+        --text: #fff;
+        --text-soft: #d0d0d0;
+        --soft: #3b3b3b;
+        --button: #3b3b3b;
+        --line: #666;
+        --link: #ff9d97;
+        --border: #aaa;
+        --post: #777;
+        --danger: #ff9d97;
+    }
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html {
+    background: var(--page);
+    scroll-padding-bottom: var(--dock);
+    -webkit-text-size-adjust: 100%;
+}
+
+body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding-bottom: var(--dock);
+    color: var(--text);
+    font: 1.0625rem/1.45 system-ui, sans-serif;
+    overflow-wrap: break-word;
+    -webkit-tap-highlight-color: transparent;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+h1,
+h2,
+h3 {
+    font-family: var(--title);
+    font-weight: 600;
+    line-height: 1.12;
+}
+
+h1:focus,
+.dialog h2:focus {
+    outline: 0;
+}
+
+a {
+    color: var(--link);
+}
+
+button,
+input,
+select {
+    font: inherit;
+    touch-action: manipulation;
+}
+
+button {
+    color: inherit;
+    cursor: pointer;
+}
+
+:focus-visible {
+    outline: 3px solid var(--position);
+    outline-offset: 2px;
+}
+
+.icon {
+    flex: none;
+    width: 1.5em;
+    height: 1.5em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+    max-width: 40rem;
+    margin: 0 auto;
+    padding: 1.25rem 1rem 2rem;
+}
+
+.content h2 {
+    margin-bottom: .6rem;
+    font-size: 1.6rem;
+}
+
+.content h3 {
+    margin: 1rem 0 .25rem;
+    font-size: 1.25rem;
+}
+
+/* The main button of a screen: a signpost, as on the home page of the site */
+.btn {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    width: 100%;
+    min-height: 3.6rem;
+    padding: .5rem 2.4rem .6rem 1.25rem;
+    border: 0;
+    background: #dc3133;
+    color: #fff;
+    font: 600 1.6rem/1.1 var(--title);
+    text-align: left;
+    text-decoration: none;
+    clip-path: polygon(0 0, calc(100% - 1.5rem) 0, 100% 50%, calc(100% - 1.5rem) 100%, 0 100%);
+}
+
+.btn:active,
+.btn:focus-visible {
+    outline: 0;
+    background: #000;
+    box-shadow: inset 0 0 0 4px var(--position);
+}
+
+.btn:active {
+    box-shadow: none;
+}
+
+.btn:disabled {
+    background: #6b6b6b;
+    cursor: default;
+}
+
+.btn--moving {
+    background: var(--fir);
+}
+
+.button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    min-height: 3rem;
+    padding: .4rem .9rem;
+    border: 2px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: left;
+    text-decoration: none;
+}
+
+.button:active {
+    background: #000;
+    color: #fff;
+}
+
+.button:disabled {
+    opacity: .45;
+    cursor: default;
+}
+
+.button[aria-busy] {
+    opacity: .6;
+}
+
+.button--wide {
+    width: 100%;
+}
+
+.button--danger {
+    border-color: var(--danger);
+    color: var(--danger);
+}
+
+.link {
+    min-height: 3rem;
+    border: 0;
+    background: none;
+    color: var(--link);
+    text-decoration: underline;
+}
+
+.buttons,
+.action__more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+}
+
+.buttons > *,
+.action__more > * {
+    flex: 1 1 12rem;
+}
+
+/* Home */
+.landscape {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 15.5rem;
+    padding: calc(1.25rem + env(safe-area-inset-top)) 1rem 0;
+    overflow: hidden;
+    background: #dc3133;
+    color: #fff;
+    text-align: center;
+}
+
+.landscape h1 {
+    font: 700 3.6rem/1 "Grenze Gotisch", Grenze, serif;
+}
+
+.landscape p {
+    margin-top: .25rem;
+}
+
+.landscape svg {
+    display: block;
+    flex: none;
+    width: calc(100% + 2rem);
+    height: 8.25rem;
+    margin: auto -1rem 0;
+}
+
+.resume {
+    padding: 1rem;
+    background: var(--soft);
+}
+
+/* The three steps of the first launch, on a post like the signs of the paths */
+.signs {
+    display: grid;
+    gap: .6rem;
+    padding-left: 1.4rem;
+    background: linear-gradient(var(--post), var(--post)) .45rem 0 / .5rem 100% no-repeat;
+    list-style: none;
+}
+
+.signs li {
+    margin-left: -1.4rem;
+    padding: .6rem 2rem .7rem 1rem;
+    background: var(--meadow);
+    color: #000;
+    clip-path: polygon(0 0, calc(100% - 1.1rem) 0, 100% 50%, calc(100% - 1.1rem) 100%, 0 100%);
+}
+
+.signs b {
+    font: 600 1.35rem/1 var(--title);
+}
+
+.rows,
+.stops {
+    list-style: none;
+}
+
+.rows > li + li,
+.stops > li + li {
+    border-top: 1px solid var(--line);
+}
+
+/* A line that opens something: its title, then its facts under it */
+.row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: .75rem;
+    min-height: 3.6rem;
+    padding: .5rem 0;
+    color: var(--text);
+    text-decoration: none;
+}
+
+.row:has(.stop) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.row__title {
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.row__facts {
+    grid-row: 2;
+    color: var(--text-soft);
+}
+
+.row__facts:empty {
+    display: none;
+}
+
+.row > .icon,
+.row > .button {
+    grid-area: 1 / 2 / 3 / 3;
+}
+
+.row:has(.stop) .row__title,
+.row:has(.stop) .row__facts {
+    grid-column: 2;
+}
+
+.row:has(.stop) > .icon {
+    grid-column: 3;
+}
+
+.row:active .row__title {
+    text-decoration: underline;
+}
+
+/* The number of a point, the same as on the map */
+.stop {
+    grid-row: 1 / 3;
+    display: grid;
+    place-items: center;
+    width: 2.1rem;
+    height: 2.1rem;
+    border-radius: 50%;
+    background: #dc3133;
+    color: #fff;
+    font-weight: 700;
+}
+
+.stop--heard {
+    background: #5a5a5a;
+}
+
+.stop .icon {
+    width: 1.2em;
+    height: 1.2em;
+}
+
+.note {
+    display: grid;
+    gap: .75rem;
+    padding: 1rem;
+    background: var(--soft);
+}
+
+/* Header of the other screens */
+.head,
+.bar,
+.relief {
+    background: #dc3133;
+    color: #fff;
+}
+
+.head {
+    padding: calc(1rem + env(safe-area-inset-top)) 1rem 1rem;
+}
+
+.head h1,
+.walks__head h1 {
+    font-size: 2.2rem;
+}
+
+.bar {
+    display: flex;
+    align-items: center;
+    min-height: 3.25rem;
+    padding: env(safe-area-inset-top) 1rem 0 0;
+}
+
+.bar h1 {
+    overflow: hidden;
+    font-size: 1.35rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.back {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    min-height: 3rem;
+    padding: 0 .9rem 0 .5rem;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-weight: 600;
+}
+
+.back:focus-visible {
+    outline-color: #fff;
+    outline-offset: -4px;
+}
+
+/* A walk: its relief is the ridge of the landscape. It turns green as the walk arrives on the phone */
+.relief {
+    --share: 0;
+    padding-top: env(safe-area-inset-top);
+}
+
+.relief h1 {
+    max-width: 40rem;
+    min-height: 1.12em;
+    margin: 0 auto;
+    padding: .25rem 1rem .5rem;
+    font-size: clamp(1.9rem, 8.5vw, 2.6rem);
+    text-wrap: balance;
+}
+
+.ridge {
+    display: block;
+    width: 100%;
+    height: 6rem;
+    fill: var(--sandstone);
+}
+
+.ridge path:last-child {
+    fill: var(--fir);
+    clip-path: inset(0 calc(100% - var(--share) * 100%) 0 0);
+    transition: clip-path .2s linear;
+}
+
+.facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .2rem 1.1rem;
+    list-style: none;
+}
+
+.facts b {
+    font: 600 1.75rem/1 var(--title);
+}
+
+.away {
+    margin-top: -1rem;
+    color: var(--link);
+    font-weight: 600;
+}
+
+.action {
+    display: grid;
+    gap: .75rem;
+}
+
+.action__more:empty {
+    display: none;
+}
+
+.ready {
+    padding: .75rem 1rem .85rem;
+    background: var(--meadow);
+    color: #000;
+}
+
+.ready__title {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    font-weight: 700;
+}
+
+.ready ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .1rem 1.1rem;
+    padding-left: 1.9rem;
+    list-style: none;
+}
+
+.description {
+    white-space: pre-line;
+}
+
+.profile-box {
+    margin-top: .5rem;
+}
+
+.profile text {
+    font-family: inherit;
+}
+
+.fold summary {
+    display: flex;
+    align-items: center;
+    min-height: 3rem;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.fold p + p {
+    margin-top: .6rem;
+}
+
+/* Map of a walk: the whole screen, down to what is at the bottom */
+[data-screen="map"] body {
+    padding: 0;
+    overflow: hidden;
+}
+
+[data-screen="map"] #tabs {
+    display: none;
+}
+
+#screen-map {
+    position: fixed;
+    inset: 0 0 var(--dock);
+    display: flex;
+    flex-direction: column;
+    background: var(--page);
+}
+
+.walk-map {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    background: #dfe8cf;
+}
+
+#walk-map {
+    position: absolute;
+    inset: 0;
+}
+
+.map-tools {
+    position: absolute;
+    right: .6rem;
+    bottom: 2.1rem;
+    display: grid;
+    gap: .5rem;
+    justify-items: end;
+}
+
+.map-tools button {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    min-height: 3rem;
+    padding: 0 .85rem 0 .7rem;
+    border: 2px solid #000;
+    background: #fff;
+    color: #000;
+    font-weight: 600;
+}
+
+.map-tools button[aria-expanded="true"] {
+    background: #000;
+    color: #fff;
+}
+
+/* The main one: easy to reach with the thumb */
+#center-map {
+    min-height: 3.6rem;
+    border-color: #dc3133;
+    background: #dc3133;
+    color: #fff;
+    font-size: 1.15rem;
+}
+
+#center-map[aria-pressed="true"] {
+    border-color: var(--position);
+    background: #fff;
+    color: #0a5fae;
+}
+
+.map-note {
+    position: absolute;
+    inset: 0 0 auto;
+    padding: .6rem 1rem;
+    background: #fff;
+    color: #000;
+    font-weight: 600;
+}
+
+.sheet {
+    padding: .5rem .5rem 0;
+    border-top: 2px solid var(--border);
+}
+
+.sheet .profile-box {
+    margin: 0;
+}
+
+.panel {
+    display: grid;
+    gap: .6rem;
+    padding: .6rem 1rem;
+    border-top: 2px solid var(--border);
+}
+
+.panel__actions {
+    display: flex;
+    gap: .6rem;
+}
+
+.panel__actions .btn {
+    flex: 1;
+    width: auto;
+}
+
+.panel .row {
+    padding: 0;
+}
+
+.ol-attribution.ol-uncollapsible {
+    right: 0;
+    left: auto;
+    height: auto;
+    padding: 0 .3rem;
+    border-radius: 0;
+    background: rgba(255, 255, 255, .85);
+    font-size: .72rem;
+    line-height: 1.5;
+}
+
+.ol-attribution ul {
+    color: #000;
+    text-shadow: none;
+}
+
+.ol-attribution a {
+    color: #0a5fae;
+}
+
+/* A point of a walk */
+#screen-point > h1 {
+    max-width: 40rem;
+    min-height: 1.12em;
+    margin: 0 auto;
+    padding: 1.1rem 1rem 0;
+    font-size: clamp(1.8rem, 8vw, 2.4rem);
+    text-wrap: balance;
+}
+
+.player {
+    display: grid;
+    gap: .75rem;
+}
+
+.play {
+    min-height: 4.2rem;
+    font-size: 1.9rem;
+}
+
+.player__bar {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+}
+
+.player__bar input {
+    flex: 1;
+    min-width: 0;
+    height: 2.5rem;
+    accent-color: #dc3133;
+}
+
+.player__time {
+    min-width: 2.8rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.player__time:last-child {
+    text-align: right;
+}
+
+.player__time:empty {
+    display: none;
+}
+
+.player__jumps {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .75rem;
+}
+
+.images {
+    display: grid;
+    gap: .75rem;
+}
+
+.images img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto;
+    background: var(--soft);
+}
+
+/* Settings */
+fieldset {
+    min-width: 0;
+    border: 0;
+}
+
+legend {
+    margin-bottom: .6rem;
+    font: 600 1.6rem/1.12 var(--title);
+}
+
+.choice {
+    display: flex;
+    align-items: center;
+    gap: .9rem;
+    min-height: 3.1rem;
+    padding: .35rem 0;
+    cursor: pointer;
+}
+
+.choice + .choice {
+    border-top: 1px solid var(--line);
+}
+
+.choice input {
+    flex: none;
+    width: 1.5rem;
+    height: 1.5rem;
+    accent-color: #dc3133;
+}
+
+.choice span {
+    flex: 1;
+}
+
+.choice small {
+    display: block;
+    color: var(--text-soft);
+    font-size: .95rem;
+}
+
+.sample {
+    width: 4rem;
+    height: .55rem;
+    border: 1px solid #fff;
+}
+
+fieldset > p {
+    margin-bottom: .4rem;
+    color: var(--text-soft);
+}
+
+.rows + .button {
+    margin-top: .75rem;
+}
+
+/* Informations */
+.steps {
+    display: grid;
+    gap: .5rem;
+    padding-left: 1.4rem;
+}
+
+.steps + p {
+    margin-top: .75rem;
+}
+
+.links {
+    margin-top: .5rem;
+    list-style: none;
+}
+
+.links a {
+    display: flex;
+    align-items: center;
+    min-height: 3rem;
+    font-weight: 600;
+}
+
+/* Questions */
+.dialog {
+    width: min(28rem, calc(100vw - 2rem));
+    margin: auto;
+    padding: 1.25rem;
+    border: 3px solid var(--border);
+    background: var(--page);
+    color: var(--text);
+}
+
+.dialog::backdrop {
+    background: rgba(0, 0, 0, .6);
+}
+
+.dialog h2 {
+    margin-bottom: .6rem;
+    font-size: 1.6rem;
+}
+
+.dialog p {
+    margin-bottom: .6rem;
+}
+
+.dialog__actions {
+    display: grid;
+    gap: .75rem;
+    margin-top: 1.1rem;
+}
+
+/* At the bottom of all the screens */
+#dock {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 30;
+    background: var(--granite);
+    color: #fff;
+}
+
+#tabs {
+    display: flex;
+    justify-content: center;
+    padding-bottom: env(safe-area-inset-bottom);
+}
+
+[data-screen="map"] #dock {
+    padding-bottom: env(safe-area-inset-bottom);
+}
+
+#tabs a {
+    display: grid;
+    flex: 0 1 9rem;
+    justify-items: center;
+    align-content: center;
+    gap: .15rem;
+    min-height: 3.75rem;
+    color: #fff;
+    font-size: .85rem;
+    text-decoration: none;
+}
+
+#tabs a[aria-current] {
+    background: #dc3133;
+    font-weight: 600;
+}
+
+#tabs a:focus-visible {
+    outline-color: #fff;
+    outline-offset: -4px;
+}
+
+#offline,
+#update {
+    padding: .2rem 1rem;
+    background: #000;
+    font-size: .95rem;
+    text-align: center;
+}
+
+#update button {
+    min-height: 3rem;
+    padding: 0 .9rem;
+    border: 2px solid #fff;
+    background: none;
+    font-weight: 600;
+}
+
+#mini-player {
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid #777;
+}
+
+.mini__button {
+    display: grid;
+    place-items: center;
+    width: 3.5rem;
+    height: 3.25rem;
+    border: 0;
+    background: none;
+}
+
+.mini__button:first-child {
+    background: #dc3133;
+}
+
+.mini__title {
+    flex: 1;
+    overflow: hidden;
+    padding: .8rem;
+    color: #fff;
+    font-weight: 600;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mini__time {
+    font-variant-numeric: tabular-nums;
+}
+
+.noscript {
+    padding: 1rem;
+}
+
+/* The list of the walks: rando.css, with what the app changes */
+.walks {
+    padding: 0 1rem 1.5rem;
+}
+
+.walks__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 -1rem;
+    padding: calc(.75rem + env(safe-area-inset-top)) 1rem .75rem;
+    background: #dc3133;
+    color: #fff;
+}
+
+.views {
+    display: flex;
+    border: 2px solid #fff;
+}
+
+.views button {
+    min-height: 2.75rem;
+    padding: 0 1.1rem;
+    border: 0;
+    background: none;
+    font-weight: 600;
+}
+
+.views button[aria-pressed="true"] {
+    background: #fff;
+    color: #b02525;
+}
+
+.filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .6rem;
+    margin-top: .9rem;
+}
+
+.filters select,
+.filters input,
+.filters button {
+    height: 3rem;
+}
+
+.filters__search {
+    order: -1;
+    grid-column: 1 / -1;
+}
+
+.filters__search label {
+    display: none;
+}
+
+.filters__around {
+    order: -1;
+}
+
+.filters__downloaded {
+    order: -1;
+}
+
+.filters .filters__more {
+    grid-column: 1 / -1;
+    height: 2.75rem;
+    border: 0;
+    background: none;
+    text-decoration: underline;
+}
+
+.filters:not(.is-open) p:not(.filters__search) {
+    display: none;
+}
+
+.selection {
+    min-height: 0;
+    margin-top: 0;
+    background: var(--page);
+}
+
+.selection__count {
+    font: 600 1.4rem/1.2 var(--title);
+}
+
+.selection .action-btn,
+.area .action-btn,
+#show-more {
+    min-height: 2.75rem;
+    padding: .3rem .9rem;
+    border: 2px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    text-align: center;
+}
+
+.selection__filters .chip {
+    min-height: 2.5rem;
+    border: 0;
+}
+
+/* The map is on its own on a phone: this help would speak of something that is not visible */
+.area:not(.is-active) {
+    display: none;
+}
+
+.area.is-active {
+    color: #000;
+}
+
+.badge {
+    padding: .15rem .55rem;
+    background: #ffcdcb;
+    color: #7a1718;
+    font-size: .9rem;
+}
+
+.badge--phone {
+    background: var(--meadow);
+    color: #000;
+    font-weight: 600;
+}
+
+/* Only for screen readers */
+.hidden-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+/* The whole card opens the walk. Those that are out of the screen are not drawn */
+.walk-card {
+    position: relative;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 15rem;
+}
+
+.walk-card h3 {
+    font-family: var(--title);
+    font-size: 1.45rem;
+}
+
+.walk-card__title {
+    text-decoration: none;
+}
+
+.walk-card__title::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+}
+
+.walk-card__actions {
+    position: relative;
+    z-index: 1;
+}
+
+.walk-card__actions > * {
+    min-height: 3rem;
+    text-decoration: none;
+}
+
+/* The card already does it */
+.walk-card__open {
+    display: none;
+}
+
+.popover {
+    color: #000;
+}
+
+.map-offline {
+    display: none;
+    padding: 1.25rem;
+    background: var(--soft);
+}
+
+.is-offline .map-offline {
+    display: block;
+}
+
+.is-offline .map-frame {
+    display: none;
+}
+
+@media (max-width: 1000px) {
+    .results__map {
+        margin-top: .5rem;
+    }
+
+    [data-view="list"] .results__map,
+    [data-view="map"] .results__list {
+        display: none;
+    }
+
+    [data-view="map"] .selection {
+        order: 0;
+    }
+
+    /* The map takes the rest of the screen, under the filters */
+    .walks[data-view="map"] {
+        min-height: calc(100vh - var(--dock));
+        min-height: calc(100dvh - var(--dock));
+        padding-bottom: 0;
+    }
+
+    [data-view="map"] .results__map {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        margin: .25rem -1rem 0;
+    }
+
+    .results .map-frame {
+        min-height: 20rem;
+    }
+
+    .results .map {
+        position: absolute;
+        inset: 0;
+        height: auto;
+    }
+}
+
+@media (min-width: 1001px) {
+    .views {
+        display: none;
+    }
+
+    .walks {
+        padding: 0 2rem 1.5rem;
+    }
+
+    .walks__head {
+        margin: 0 -2rem;
+        padding-left: 2rem;
+    }
+
+    .filters {
+        grid-template-columns: 2fr repeat(4, minmax(0, 1fr)) auto auto;
+    }
+
+    .filters__search {
+        grid-column: auto;
+    }
+
+    .filters__around,
+    .filters__downloaded {
+        order: 1;
+    }
+
+    .filters:not(.is-open) p:not(.filters__search) {
+        display: block;
+    }
+
+    .filters .filters__more {
+        display: none;
+    }
+
+    .results__map {
+        height: calc(100vh - var(--dock) - 7.5rem);
+    }
+}
+
+@media (min-width: 700px) {
+    .landscape {
+        min-height: 18rem;
+    }
+
+    .ridge {
+        height: 8rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * {
+        transition: none !important;
+        scroll-behavior: auto !important;
+    }
+}

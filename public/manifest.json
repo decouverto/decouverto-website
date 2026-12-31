@@ -1,47 +1,91 @@
 {
+    "id": "/app/",
     "name": "Découverto",
     "short_name": "Découverto",
-    "start_url": "./",
+    "description": "Des balades à télécharger et à écouter sur place, même sans réseau.",
+    "lang": "fr",
+    "start_url": "/app/",
+    "scope": "/app/",
     "display": "standalone",
     "orientation": "portrait",
-    "icons": [{
-      "src": "icons/48.png",
-      "sizes": "48x48",
-      "type": "image/png"
-    }, {
-      "src": "icons/72.png",
-      "sizes": "72x72",
-      "type": "image/png"
-    }, {
-      "src": "icons/96.png",
-      "sizes": "96x96",
-      "type": "image/png"
-    }, {
-      "src": "icons/144.png",
-      "sizes": "144x144",
-      "type": "image/png"
-    }, {
-      "src": "icons/168.png",
-      "sizes": "168x168",
-      "type": "image/png"
-    }, {
-      "src": "icons/192.png",
-      "sizes": "192x192",
-      "type": "image/png"
-    }, {
-      "src": "icons/512.png",
-      "sizes": "512x512",
-      "type": "image/png"
-    }],
-    "background_color": "#fd0002",
-    "lang": "fr",
+    "categories": [
+        "travel",
+        "sports",
+        "education"
+    ],
+    "background_color": "#dc3133",
     "theme_color": "#dc3133",
-    "related_applications": [{
-      "platform": "web",
-      "url": "/"
-    }, {
-      "platform": "play",
-      "url": "https://play.google.com/store/apps/details?id=com.lesbaladesdedecouverto",
-      "id": "com.lesbaladesdedecouverto"
-    }]
-  }
+    "icons": [
+        {
+            "src": "/icons/48.png",
+            "sizes": "48x48",
+            "type": "image/png"
+        },
+        {
+            "src": "/icons/72.png",
+            "sizes": "72x72",
+            "type": "image/png"
+        },
+        {
+            "src": "/icons/96.png",
+            "sizes": "96x96",
+            "type": "image/png"
+        },
+        {
+            "src": "/icons/144.png",
+            "sizes": "144x144",
+            "type": "image/png"
+        },
+        {
+            "src": "/icons/168.png",
+            "sizes": "168x168",
+            "type": "image/png"
+        },
+        {
+            "src": "/icons/192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "/icons/512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "/icons/maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ],
+    "screenshots": [
+        {
+            "src": "/images/app/accueil.png",
+            "sizes": "1080x2160",
+            "type": "image/png",
+            "form_factor": "narrow",
+            "label": "Accueil"
+        },
+        {
+            "src": "/images/app/balades.png",
+            "sizes": "1080x2160",
+            "type": "image/png",
+            "form_factor": "narrow",
+            "label": "Liste des balades"
+        },
+        {
+            "src": "/images/app/carte.jpg",
+            "sizes": "1080x2160",
+            "type": "image/jpeg",
+            "form_factor": "narrow",
+            "label": "Carte d’une balade"
+        }
+    ],
+    "related_applications": [
+        {
+            "platform": "play",
+            "url": "https://play.google.com/store/apps/details?id=com.lesbaladesdedecouverto",
+            "id": "com.lesbaladesdedecouverto"
+        }
+    ]
+}

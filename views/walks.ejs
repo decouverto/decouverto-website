@@ -29,13 +29,6 @@
 <body>
     <%- include('includes/nav', { activePage: 'randonnees' }); %>
 
-    <%# Pictures of the buttons, used by each card %>
-    <svg class="icons" aria-hidden="true">
-        <symbol id="icon-open" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></symbol>
-        <symbol id="icon-pin" viewBox="0 0 24 24"><path d="M12 21.5c-1.6-4.4-7-7-7-12.3a7 7 0 0 1 14 0c0 5.3-5.4 7.9-7 12.3z"/><circle cx="12" cy="9.2" r="2.4"/></symbol>
-        <symbol id="icon-back" viewBox="0 0 24 24"><path d="M10 5l-7 7 7 7M3 12h18"/></symbol>
-    </svg>
-
     <main class="walks">
         <h2>Les balades</h2>
 
@@ -48,73 +41,7 @@
         </ul>
         <% } %>
 
-        <form class="filters" id="filters" role="search">
-            <p>
-                <label for="theme">Thème</label>
-                <select id="theme" data-filter="theme">
-                    <option value="">Tous les thèmes</option>
-                    <% themes.forEach(function (theme) { %><option value="<%= theme.slug %>"><%= theme.name %> (<%= theme.count %>)</option><% }); %>
-                </select>
-            </p>
-            <p>
-                <label for="sector">Secteur</label>
-                <select id="sector" data-filter="sector">
-                    <option value="">Tous les secteurs</option>
-                    <% sectors.forEach(function (sector) { %><option value="<%= sector.slug %>"><%= sector.name %> (<%= sector.count %>)</option><% }); %>
-                </select>
-            </p>
-            <p>
-                <label for="type">Type</label>
-                <select id="type" data-filter="type">
-                    <option value="">Tous les types</option>
-                    <option value="commentee">Balade commentée</option>
-                    <option value="trace">Tracé uniquement</option>
-                </select>
-            </p>
-            <p>
-                <label for="search">Recherche</label>
-                <input type="search" id="search" data-filter="search" autocomplete="off" placeholder="Un nom, un lieu…">
-            </p>
-        </form>
-
-        <noscript>
-            <style>.walk-card__map, .area { display: none }</style>
-            <p>Activez Javascript pour voir la carte et filtrer les balades. Sans lui, choisissez un thème :</p>
-            <ul class="themes-links">
-                <% themes.forEach(function (theme) { %><li><a href="/theme/<%= theme.slug %>"><%= theme.name %></a></li><% }); %>
-            </ul>
-        </noscript>
-
-        <div class="selection" id="selection">
-            <p class="selection__count" id="count" role="status"><%= format.number(walks.length) %> balades</p>
-            <ul class="selection__filters" id="active-filters"></ul>
-            <button class="action-btn" type="button" id="show-all" hidden>Tout afficher</button>
-        </div>
-
-        <div class="results">
-            <div class="results__map">
-                <%- include('includes/map-backgrounds'); %>
-                <div class="map-frame">
-                    <div class="map" id="map"><p class="map-message">Chargement de la carte…</p></div>
-                    <button class="map-back" type="button" id="map-back" hidden><svg aria-hidden="true"><use href="#icon-back"/></svg><span class="map-back__wide">Vue précédente</span><span class="map-back__narrow">Retour à la liste</span></button>
-                </div>
-            </div>
-            <div class="results__list">
-                <div class="area" id="area">
-                    <svg aria-hidden="true"><use href="#icon-pin"/></svg>
-                    <p id="area-text">Zoomez ou déplacez la carte : la liste ne montrera que les balades de cette zone.</p>
-                    <button class="action-btn" type="button" id="whole-map" hidden>Revenir à toute la carte</button>
-                </div>
-                <ul class="walk-cards" id="walk-cards">
-                    <% walks.slice(0, 24).forEach(function (walk) { %>
-                    <%- include('includes/walk-card', { walk: { id: walk.id, title: walk.title, km: format.km(walk.km * 1000), isCommented: walk.isCommented, sector: sectors[walk.sector].name, theme: themes[walk.theme].name, description: walk.description, isLocated: walk.latitude !== null } }) %>
-                    <% }); %>
-                </ul>
-                <p class="no-result" id="no-result" hidden></p>
-                <button class="action-btn action-btn-main" type="button" id="show-more" hidden></button>
-            </div>
-        </div>
-        <template id="walk-card"><%- include('includes/walk-card', { walk: { id: '', title: '', km: '', isCommented: true, sector: '', theme: '', description: '', isLocated: true } }) %></template>
+        <%- include('includes/walks-browser', { isApp: false }) %>
     </main>
 
     <%- include('includes/footer'); %>

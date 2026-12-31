@@ -1,0 +1,43 @@
+/* The elevation profile of a walk (see javascripts/shared/elevation.js) */
+.profile {
+    display: block;
+    touch-action: pan-y;
+    cursor: crosshair;
+}
+
+.profile:focus-visible {
+    outline: 3px solid #168ff9;
+}
+
+.profile text {
+    fill: currentColor;
+    font: 12px 'Source Sans Pro', sans-serif;
+}
+
+.profile__grid {
+    stroke: currentColor;
+    stroke-opacity: .15;
+}
+
+.profile__line {
+    fill: none;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.profile__cursor {
+    stroke: currentColor;
+    stroke-width: 2;
+}
+
+.profile .profile__label {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.profile__walker {
+    fill: #168ff9;
+    stroke: #fff;
+    stroke-width: 3;
+}

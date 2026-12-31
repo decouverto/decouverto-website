@@ -1,5 +1,11 @@
 www.decouverto.fr:443, decouverto.fr:443 {
 	tls cedced19@gmail.com
+	# For browsers, www is another site, with its own storage: a walk downloaded there would not be visible here
+	redir 301 {
+		if {hostonly} is www.decouverto.fr
+		if {path} match ^/app(/|$)
+		/ https://decouverto.fr{uri}
+	}
 	header /favicon.ico Cache-Control "public, max-age=259200"
 	header /stylesheets Cache-Control "public, max-age=259200"
 	header /images  Cache-Control "public, max-age=259200"
