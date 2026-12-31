@@ -118,7 +118,7 @@ Portée : `/app/`. Il ne contrôle donc aucune page publique du site.
 
 `www.decouverto.fr` et `decouverto.fr` répondent tous les deux, sans redirection. Pour un navigateur, ce sont deux sites, chacun avec son stockage : une balade téléchargée sur l'un serait invisible sur l'autre. **`www.decouverto.fr/app/*` doit être redirigé vers `decouverto.fr/app/*`** dans le [Caddyfile](Caddyfile).
 
-Pour la même raison, `app.decouverto.fr` **propose l'application web par un lien** vers `decouverto.fr/app/`, à côté des boutons des stores. Elle n'y est pas hébergée. Cette page est hors de ce dépôt, et sa source n'a pas été trouvée sur ce poste.
+`app.decouverto.fr` **n'est pas modifié pour l'instant**.
 
 ### 2.6 Écrans pensés pour le téléphone
 
@@ -189,20 +189,26 @@ L'enveloppe contient toujours l'intérieur de la boucle, et aussi le creux des t
 
 ### 3.4 Fonds de carte proposés
 
-Les cinq fonds de l'application native restent proposés. **OpenTopoMap est le fond par défaut.** Tous acceptent d'être lus par le navigateur (en-têtes CORS vérifiés).
+L'utilisateur choisit entre quatre fonds : **OpenTopoMap (par défaut)**, OpenStreetMap, CyclOSM et Thunderforest. « OpenStreetMap » utilise deux serveurs, selon l'usage. Tous acceptent d'être lus par le navigateur (en-têtes CORS vérifiés).
 
 | Fond | En ligne | Téléchargement | Conditions relues ce jour |
 |---|---|---|---|
 | **OpenTopoMap** (défaut) | Oui | Oui | Pas d'interdiction. Demande de ne pas surcharger le serveur et d'être informé de l'usage. CC-BY-SA |
 | CyclOSM | Oui | Oui | OpenStreetMap France demande un site public, sans but lucratif et au trafic modéré. Rien n'est dit sur le téléchargement. Suspension possible sans préavis |
-| OpenStreetMap DE | Oui | Oui | Téléchargement pour un usage hors connexion **« pas souhaité »**. Débit réduit au-delà d'une certaine quantité par adresse IP |
-| OpenStreetMap | Oui | Oui | **Interdit** : « Offline use is not permitted ». Blocage possible sans préavis |
+| OpenStreetMap, serveur `openstreetmap.org` | Oui | **Non** | Téléchargement **interdit** : « Offline use is not permitted ». Affichage en ligne autorisé |
+| OpenStreetMap, serveur `openstreetmap.de` | Non | Oui | Téléchargement pour un usage hors connexion **« pas souhaité »**. Débit réduit au-delà d'une certaine quantité par adresse IP |
 | Thunderforest | Oui | **Non** | Décision : rester sur l'offre gratuite (150 000 tuiles par mois), qui n'autorise pas le téléchargement en masse |
+
+**OpenStreetMap : un seul choix, deux serveurs.** L'affichage en ligne vient de `openstreetmap.org`, le téléchargement de `openstreetmap.de`. L'application affiche seulement « OpenStreetMap » et ne mentionne pas le second serveur dans ses écrans.
+- La mention « © Contributeurs d'OpenStreetMap » est la même dans les deux cas et reste toujours visible.
+- `map-sources.js` a donc deux adresses par fond : `online` et `offline`. Les tuiles téléchargées ne sont jamais mélangées à celles du serveur en ligne : une balade téléchargée affiche toujours sa propre carte, même avec du réseau.
+- **Différence visible** : le serveur `openstreetmap.de` ajoute les noms allemands (« Strasbourg / Straßburg » sur une tuile vérifiée). La carte change donc d'aspect après le téléchargement. L'application native a déjà ce comportement avec son fond par défaut.
+- Les règles de confidentialité doivent quand même citer tous les serveurs qui reçoivent l'adresse IP des visiteurs, `openstreetmap.de` compris.
 
 **Thunderforest en ligne seulement.** Dans les réglages, il porte la mention « En ligne uniquement ». Si c'est le fond choisi, le téléchargement prend OpenTopoMap et le dit. Sans réseau, la carte passe seule sur le fond téléchargé. La clé est visible dans le site : utiliser une clé séparée de l'application native, pour pouvoir la remplacer sans bloquer celle-ci. Si le quota est épuisé, la carte repasse sur OpenTopoMap.
 
 **Risque accepté par cette décision** : un fournisseur peut bloquer le site. Or `decouverto.fr/rando/` affiche déjà sa carte avec OpenStreetMap et OpenTopoMap : **un blocage toucherait aussi les pages publiques**. Pour le limiter :
-- la liste des fonds est dans un seul fichier, avec un champ `offline` par fond. Le passer à `false` retire le téléchargement sans toucher au reste du code, comme pour Thunderforest ;
+- la liste des fonds est dans un seul fichier, avec une adresse `offline` par fond. La retirer supprime le téléchargement sans toucher au reste du code, comme pour Thunderforest ;
 - ajouter un fond ne demande qu'une entrée de plus. **Plan IGN** est la solution de repli : lecture par le navigateur vérifiée, pas de limite de débit sur ses tuiles ; licence à confirmer ;
 - l'enveloppe convexe divise déjà les demandes par sept en médiane ;
 - quatre téléchargements en parallèle au lieu de dix, et respect des réponses 429 et de leur délai.
@@ -336,7 +342,7 @@ Fiche, carte, points d'intérêt, lecteur, profil d'altitude.
 **Terminée quand** : chaque ligne du tableau §1 est couverte.
 
 ### Phase 7 : ouverture au public
-Bouton sur les fiches publiques, page d'installation, menu, lien sur `app.decouverto.fr`, statistiques, règles de confidentialité, message à OpenTopoMap pour signaler l'usage, comme il le demande.
+Bouton sur les fiches publiques, page d'installation, menu, statistiques, règles de confidentialité, message à OpenTopoMap pour signaler l'usage, comme il le demande.
 
 ---
 
@@ -358,19 +364,20 @@ Bouton sur les fiches publiques, page d'installation, menu, lien sur `app.decouv
 ### Décisions prises (2026-12-31)
 - Adresse : `decouverto.fr/app/`.
 - L'application web complète l'application native.
-- Fonds de carte : les mêmes choix que l'application native, **OpenTopoMap par défaut**.
+- Fonds de carte : ceux de l'application native, **OpenTopoMap par défaut**.
+- OpenStreetMap : `openstreetmap.org` en ligne, `openstreetmap.de` pour le téléchargement, sous le seul nom « OpenStreetMap ».
 - Thunderforest : en ligne seulement, sans téléchargement, pour rester sur l'offre gratuite.
 - Carte téléchargée : enveloppe convexe du tracé, avec une tuile de marge.
 - Code partagé avec le site autant que possible, côté serveur en priorité.
 - iPhone sans installation : avertir, puis laisser télécharger.
-- `app.decouverto.fr` propose aussi l'application web, utilisable sans installation. Écrans optimisés pour le téléphone.
+- L'application web est utilisable dans le navigateur, sans installation. Écrans optimisés pour le téléphone.
+- `app.decouverto.fr` : ne pas y toucher pour l'instant.
 - Essais : Chrome sur Android pour le développement, iPhone par Cédric.
 - Première version : profil d'altitude, recherche sur carte, réglages et partage de position compris.
 - Liste et exploration : sur la base de `/rando/`, améliorée.
 
 ### Questions ouvertes
-1. **OpenStreetMap et OpenStreetMap DE.** Le premier interdit le téléchargement, le second ne le souhaite pas, et un blocage toucherait aussi les cartes de `/rando/`. Proposition : les passer « en ligne uniquement », comme Thunderforest. OpenTopoMap et CyclOSM resteraient téléchargeables.
-2. **Page `app.decouverto.fr`.** Où se trouve sa source ?
+Aucune pour commencer la phase 1.
 
 ---
 
