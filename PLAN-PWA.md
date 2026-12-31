@@ -1,0 +1,402 @@
+# Plan d'implémentation : application web Découverto (PWA)
+
+> Statut : **plan seulement, rien n'est codé**.
+> Rédigé le 2026-12-31. Référence : l'application native, dépôt `les-balades-de-decouverto-ios-new`.
+> Mis à jour le même jour : code partagé avec le site, OpenTopoMap par défaut, carte téléchargée à l'intérieur de la boucle, essais sur Chrome.
+> Les mesures de ce document ont été faites ce jour-là sur la copie locale de `walks/` (1482 balades).
+
+---
+
+## 0. Objectifs
+
+1. **Proposer l'application dans le navigateur**, à l'adresse `https://decouverto.fr/app/`, sans passer par un store. Elle peut être ajoutée à l'écran d'accueil.
+2. **Télécharger une balade entière** (tracé, points d'intérêt, sons, images, altitudes, fond de carte), puis la faire **sans réseau**, avec sa position GPS sur la carte.
+3. **Remplacer les onglets « Liste » et « Explorer » de l'application native par l'écran de [/rando/](https://decouverto.fr/rando/)**, amélioré : filtres, carte et liste synchronisées.
+4. **Partager le plus de code possible avec le site**, côté serveur surtout (§2.2).
+5. **Penser les écrans d'abord pour le téléphone.** L'application s'ouvre aussi dans un navigateur d'ordinateur, sans installation.
+6. Compléter l'application native, qui reste disponible et n'est pas modifiée.
+
+Hors périmètre : comptes utilisateurs, notifications, enregistrement de traces, lecture des livres et des documents hors connexion.
+
+---
+
+## 1. Correspondance avec l'application native
+
+| Écran natif | Dans l'application web | Différence |
+|---|---|---|
+| Accueil `(tabs)/index.tsx` : balades téléchargées, balade en cours, partage de position | `/app/` | Identique, plus l'espace occupé et les téléchargements à reprendre |
+| Liste `(tabs)/list.tsx` | `/app/balades/` | Remplacé par l'écran de `/rando/` (§4) |
+| Explorer `(tabs)/explore.tsx` | `/app/balades/` | Fusionné avec la liste |
+| Fiche `about-walk.tsx` | `/app/rando/<id>/` | Le bouton « Télécharger » est sur la fiche |
+| Carte `map.tsx`, avec profil d'altitude | `/app/rando/<id>/carte` | Même contenu, OpenLayers au lieu de react-native-maps |
+| Point d'intérêt `about-marker.tsx` et lecteur `player.tsx` | `/app/rando/<id>/point/<n>` | Le son continue quand on revient à la carte |
+| Réglages `settings.tsx` | `/app/reglages/` | Identique |
+| Informations `(tabs)/informations.tsx` | `/app/informations/` | Textes repris, plus l'aide à l'installation |
+
+Trois comportements de l'application native **à ne pas reprendre** :
+- la réduction du zoom pour les longues balades lit `data.km`, qui n'existe dans aucun `index.json` : le zoom 18 est toujours téléchargé ;
+- au-delà de 5 km, la carte s'arrête au zoom 16 : les tuiles des zooms 17 et 18 sont donc téléchargées sans jamais être affichées ;
+- une tuile qui échoue après trois essais est comptée comme réussie : l'utilisateur ne sait pas que sa carte est incomplète.
+
+---
+
+## 2. Architecture
+
+### 2.1 Vue d'ensemble
+
+```
+Page /app/ (une seule coquille HTML, plusieurs écrans)
+  ├─ Service worker /app/sw.js : coquille, liste, fichiers des balades téléchargées
+  ├─ Cache Storage
+  │    ├─ coquille-<empreinte>   HTML, JS, CSS, OpenLayers, polices, icônes
+  │    ├─ donnees                /rando/liste.json
+  │    └─ balade-<id>            fichiers ET tuiles d'une balade
+  └─ IndexedDB « decouverto »
+       ├─ balades                fiche, version, fond de carte, état, taille
+       └─ reglages               couleur, flèche, fond de carte
+```
+
+- **Un cache par balade**, tuiles comprises : supprimer une balade revient à supprimer son cache. Deux balades voisines gardent chacune leurs tuiles, comme dans l'application native.
+- **Pas de framework ni de Workbox** : JavaScript simple empaqueté par esbuild, comme le reste du site. Les règles de cache tiennent dans un petit fichier.
+- **OpenLayers 4.6.5** ([public/javascripts/ol.js](public/javascripts/ol.js), 543 ko) est conservé. **Plotly (4,7 Mo) n'est pas utilisé** : le profil est dessiné en SVG.
+
+### 2.2 Code partagé avec le site
+
+Principe : **avec du réseau, l'application lit les mêmes adresses que le site. Sans réseau, le cache rejoue ces mêmes adresses.** Il n'y a donc ni seconde API, ni données propres à l'application.
+
+**Côté serveur**
+
+| Besoin | Code | État |
+|---|---|---|
+| Liste, thèmes, secteurs | `GET /rando/liste.json`, [libs/walks-list.js](libs/walks-list.js) | Existe, inchangé |
+| Tracé, sons, images | `/walks/<id>/...` | Existe, inchangé |
+| Altitudes | `GET /api/walks/<id>/elevation`, [libs/get-elevation.js](libs/get-elevation.js) | Existe, inchangé |
+| Fichiers et taille d'une balade | `GET /rando/<id>/fichiers.json`, `libs/walk-files.js` | **Nouveau**, dans [routes/index.js](routes/index.js), utilisé aussi par la fiche publique |
+| Textes, statistiques | [metas.json](metas.json), `app.stats` | Existent |
+
+**Côté navigateur** : le code passe dans `public/javascripts/shared/`, et le site l'utilise aussi.
+
+| Module partagé | Vient de | Utilisé par |
+|---|---|---|
+| `walks-browser.js` : filtres, liste, carte générale | `rando/index.js` | `/rando/`, application |
+| `walks-map.js` | Existe | `/`, `/rando/`, application |
+| `walk-map.js` : tracé, repères, choix du fond | `preview/index.js` | Fiche publique, application |
+| `elevation.js` : calcul et dessin du profil | `preview/index.js` et application native | Fiche publique, application |
+| `map-sources.js` : fonds de carte et mentions | `walks-map.js`, `preview/index.js` | Toutes les cartes |
+| `distance.js` | `home/nearby.js` | Accueil du site, `/rando/`, application |
+
+Les morceaux de page (`walk-card.ejs`, icônes) et les styles de `/rando/` sont partagés de la même façon.
+
+Bénéfice pour le site : avec `elevation.js`, **la fiche publique n'a plus besoin de Plotly et charge 4,7 Mo de moins** (avant compression).
+
+**Propre à l'application** : service worker, stockage, téléchargement, routeur, position en direct, lecteur, réglages.
+
+### 2.3 Adresses
+
+Node renvoie la même coquille pour toutes les pages sous `/app/`. Hors connexion, le service worker fait de même. Un petit routeur affiche l'écran demandé, avec l'API History.
+
+### 2.4 Service worker
+
+Portée : `/app/`. Il ne contrôle donc aucune page publique du site.
+
+| Requête | Règle |
+|---|---|
+| Page sous `/app/` | Coquille en cache |
+| Fichiers de la coquille | Cache |
+| `/rando/liste.json` | Réseau, puis cache en cas d'échec ou de réseau trop lent |
+| `/walks/<id>/...` | Cache de la balade s'il existe, sinon réseau |
+| Tout le reste | Réseau |
+
+**Mise à jour.** La consigne du projet interdit les paramètres de version dans les adresses (`?v=2`), alors que Caddy fait garder les scripts trois jours par le navigateur. Donc :
+- le build écrit dans `sw.js` la liste des fichiers de la coquille et **l'empreinte de leur contenu**. Un changement modifie `sw.js`, ce qui déclenche la mise à jour ;
+- l'installation relit chaque fichier avec `cache: 'reload'`, pour ne pas reprendre une ancienne copie ;
+- `sw.js` est envoyé avec `Cache-Control: no-cache` ;
+- la nouvelle version attend. Un bandeau propose « Mettre à jour », jamais sur l'écran de la carte ;
+- l'activation supprime les anciennes coquilles, **jamais** les caches `balade-*`.
+
+### 2.5 Une seule origine
+
+`www.decouverto.fr` et `decouverto.fr` répondent tous les deux, sans redirection. Pour un navigateur, ce sont deux sites, chacun avec son stockage : une balade téléchargée sur l'un serait invisible sur l'autre. **`www.decouverto.fr/app/*` doit être redirigé vers `decouverto.fr/app/*`** dans le [Caddyfile](Caddyfile).
+
+Pour la même raison, `app.decouverto.fr` **propose l'application web par un lien** vers `decouverto.fr/app/`, à côté des boutons des stores. Elle n'y est pas hébergée. Cette page est hors de ce dépôt, et sa source n'a pas été trouvée sur ce poste.
+
+### 2.6 Écrans pensés pour le téléphone
+
+- Conçus pour une largeur de 360 à 430 px. Sur ordinateur, le contenu reste centré, et la carte prend toute la largeur.
+- Barre d'onglets en bas : Accueil, Balades, Réglages, Informations. Elle disparaît sur la carte, qui occupe tout l'écran.
+- Boutons d'au moins 48 px, atteignables au pouce, lisibles en plein soleil. Encoches et barre système respectées.
+- Thèmes clair et sombre, selon le téléphone. Le fond de carte ne change pas.
+- La coquille reste légère : OpenLayers n'est lu qu'à l'ouverture d'une carte, mais il est mis en cache dès l'installation.
+
+---
+
+## 3. Téléchargement d'une balade
+
+### 3.1 Liste des fichiers, côté serveur
+
+`GET /rando/<id>/fichiers.json`, à côté de `/rando/liste.json` :
+
+```json
+{
+  "id": "01eTLAF",
+  "version": "9c1f0a7b",
+  "files": [
+    { "url": "/walks/01eTLAF/index.json", "size": 48430 },
+    { "url": "/walks/01eTLAF/elevation.json", "size": 91832 },
+    { "url": "/walks/01eTLAF/images/XbdKq5o.jpg", "size": 167638 },
+    { "url": "/walks/01eTLAF/sounds/zqB0MjS.mp3", "size": 23370 }
+  ]
+}
+```
+
+- Titre, longueur, thème et description viennent de `/rando/liste.json`, comme pour la liste.
+- L'identifiant est cherché dans `app.walks` avant toute lecture du disque.
+- `version` est une empreinte des noms, tailles et dates des fichiers.
+- Si un fichier cité par `index.json` manque, la réponse est une erreur 503 : pendant un « change-zip », le dossier est vidé puis rempli.
+- `libs/walk-files.js` lit `index.json` avec `fs`. La fiche publique l'utilise aussi : elle le lit aujourd'hui avec `require`, qui garde l'ancienne version en mémoire jusqu'au redémarrage.
+
+**Pourquoi pas le ZIP de l'application native ?** Il ne contient pas les altitudes, ne permet pas de reprendre un téléchargement interrompu et demanderait une bibliothèque de décompression.
+
+### 3.2 Altitudes
+
+399 balades sur 1482 n'ont pas de `elevation.json`. Dans ce cas, l'application appelle d'abord `/api/walks/<id>/elevation`, comme la fiche publique : cette route crée le fichier manquant. Elle dépend d'un service extérieur gratuit. S'il ne répond pas, la balade se télécharge quand même, le bouton « Altitude » est masqué, et l'application réessaie à la prochaine ouverture avec du réseau.
+
+La route renvoie `{ itinerary: [...] }`, alors que le fichier contient directement le tableau : `elevation.js` accepte les deux.
+
+### 3.3 Fond de carte : quelles tuiles
+
+L'application native prend tout le rectangle qui contient la balade, des zooms 12 à 18. L'application web prend **le tracé et tout ce qu'il entoure**, pour que l'on puisse couper à travers la boucle ou s'y perdre sans perdre la carte.
+
+**Méthode : l'enveloppe convexe du tracé.** C'est la forme d'un élastique tendu autour de la balade.
+1. Calculer l'enveloppe convexe des points de `itinerary` (algorithme d'Andrew, une vingtaine de lignes, sans dépendance).
+2. À chaque zoom, prendre toutes les tuiles touchées par cette enveloppe. Comme elle est convexe, chaque rangée de tuiles est un seul intervalle : le calcul est immédiat.
+3. Ajouter une tuile de marge tout autour.
+
+L'enveloppe contient toujours l'intérieur de la boucle, et aussi le creux des tracés en U. Elle convient sans cas particulier aux 14 balades dont l'arrivée est à plus de 500 m du départ.
+
+**Zooms** : de 12 à 16 à partir de 5 km, de 12 à 17 en dessous. OpenTopoMap s'arrête au zoom 17 : au-delà, il envoie une image « max zoom layer = 17 », à ne jamais enregistrer. L'écran peut zoomer plus loin en agrandissant la dernière tuile.
+
+| Tuiles par balade | Médiane | 90 % des balades | 99 % des balades | Maximum |
+|---|---|---|---|---|
+| Application native (rectangle, zoom 18) | 979 | jusqu'à 2 370 | jusqu'à 14 070 | 64 234 |
+| Application web (enveloppe convexe et marge) | **139** | jusqu'à **221** | jusqu'à **747** | 3 177 |
+
+- La marge est d'au moins 400 m autour de l'enveloppe au zoom 16, et 200 m au zoom 17.
+- Au-delà, la carte agrandit la tuile disponible du zoom inférieur au lieu de laisser un carré vide.
+- **Poids estimé avec OpenTopoMap** : environ 3 Mo pour une balade médiane, 16 Mo pour 99 % des balades, 65 Mo pour la plus longue (81 km). L'estimation part d'une tuile mesurée par zoom : à affiner pendant la phase 2.
+- 10 balades dépassent 1 000 tuiles. L'application affiche leur taille et demande confirmation.
+- Le reste de la balade pèse 0,2 Mo en médiane, 5 Mo pour 90 % des balades, et 25 Mo au maximum.
+
+### 3.4 Fonds de carte proposés
+
+Les cinq fonds de l'application native restent proposés. **OpenTopoMap est le fond par défaut.** Tous acceptent d'être lus par le navigateur (en-têtes CORS vérifiés).
+
+| Fond | En ligne | Téléchargement | Conditions relues ce jour |
+|---|---|---|---|
+| **OpenTopoMap** (défaut) | Oui | Oui | Pas d'interdiction. Demande de ne pas surcharger le serveur et d'être informé de l'usage. CC-BY-SA |
+| CyclOSM | Oui | Oui | OpenStreetMap France demande un site public, sans but lucratif et au trafic modéré. Rien n'est dit sur le téléchargement. Suspension possible sans préavis |
+| OpenStreetMap DE | Oui | Oui | Téléchargement pour un usage hors connexion **« pas souhaité »**. Débit réduit au-delà d'une certaine quantité par adresse IP |
+| OpenStreetMap | Oui | Oui | **Interdit** : « Offline use is not permitted ». Blocage possible sans préavis |
+| Thunderforest | Oui | **Non** | Décision : rester sur l'offre gratuite (150 000 tuiles par mois), qui n'autorise pas le téléchargement en masse |
+
+**Thunderforest en ligne seulement.** Dans les réglages, il porte la mention « En ligne uniquement ». Si c'est le fond choisi, le téléchargement prend OpenTopoMap et le dit. Sans réseau, la carte passe seule sur le fond téléchargé. La clé est visible dans le site : utiliser une clé séparée de l'application native, pour pouvoir la remplacer sans bloquer celle-ci. Si le quota est épuisé, la carte repasse sur OpenTopoMap.
+
+**Risque accepté par cette décision** : un fournisseur peut bloquer le site. Or `decouverto.fr/rando/` affiche déjà sa carte avec OpenStreetMap et OpenTopoMap : **un blocage toucherait aussi les pages publiques**. Pour le limiter :
+- la liste des fonds est dans un seul fichier, avec un champ `offline` par fond. Le passer à `false` retire le téléchargement sans toucher au reste du code, comme pour Thunderforest ;
+- ajouter un fond ne demande qu'une entrée de plus. **Plan IGN** est la solution de repli : lecture par le navigateur vérifiée, pas de limite de débit sur ses tuiles ; licence à confirmer ;
+- l'enveloppe convexe divise déjà les demandes par sept en médiane ;
+- quatre téléchargements en parallèle au lieu de dix, et respect des réponses 429 et de leur délai.
+
+La mention légale de chaque fond reste visible sur la carte, y compris hors connexion.
+
+### 3.5 Déroulement
+
+1. La fiche affiche la taille estimée, puis « Télécharger la balade ».
+2. L'application vérifie la place libre (`navigator.storage.estimate`) et demande un stockage durable (`navigator.storage.persist`). Firefox affiche alors une question ; Chrome et Safari décident seuls.
+3. Les fichiers de la balade d'abord, les tuiles ensuite, avec une progression et un bouton « Annuler ».
+4. La fiche passe à « Disponible hors connexion » **seulement si tout est présent**. Sinon : « 12 morceaux de carte manquent », avec « Réessayer ».
+5. Un téléchargement interrompu reprend où il s'était arrêté. L'écran reste allumé pendant l'opération, car un téléphone suspend une page en arrière-plan.
+
+**Mise à jour d'une balade** : à l'ouverture avec du réseau, l'application compare les versions et propose « Mettre à jour ». L'ancienne copie reste utilisable jusqu'à la fin. Une balade retirée du site reste sur le téléphone.
+
+### 3.6 Bouton sur les pages publiques
+
+[views/preview.ejs](views/preview.ejs) reçoit un bouton **« Emporter hors connexion »**, avec la taille de la balade, qui ouvre `/app/rando/<id>/`. Le téléchargement se fait toujours dans l'application, pour une raison propre à l'iPhone (§6). Le lien actuel « Ouvrir dans l'application » reste.
+
+---
+
+## 4. Liste et carte des balades
+
+L'écran reprend celui de `/rando/`. Le code est **partagé, pas copié** : une amélioration profite aux deux.
+
+- [public/javascripts/rando/index.js](public/javascripts/rando/index.js) devient un module `shared/walks-browser.js`. Il reçoit les éléments de la page, l'adresse d'une balade et des filtres supplémentaires.
+- Le HTML des filtres, de la carte et des fiches passe dans `views/includes/walks-browser.ejs`.
+- [public/javascripts/shared/walks-map.js](public/javascripts/shared/walks-map.js) reçoit l'adresse des liens de la bulle, aujourd'hui fixée à `/rando/<id>` dans un nouvel onglet. Dans l'application, tout s'ouvre sur place.
+
+**Améliorations pour les deux pages :**
+- « Autour de moi » : centre la carte sur la position et trie la liste par distance du départ. Le calcul existe dans [public/javascripts/home/nearby.js](public/javascripts/home/nearby.js) ;
+- filtre par longueur : moins de 5 km, 5 à 10, 10 à 15, plus de 15 ;
+- regroupement des repères proches aux petits zooms, car 1482 repères se superposent aujourd'hui.
+
+**En plus dans l'application :**
+- filtre « Téléchargées » et étiquette « Hors connexion » sur les fiches ;
+- sur téléphone, bascule « Carte / Liste » au lieu de deux blocs superposés ;
+- sans réseau : la recherche et les filtres fonctionnent sur la dernière liste reçue, les balades téléchargées passent en premier, et la carte générale est remplacée par une explication.
+
+---
+
+## 5. Pendant la balade
+
+### 5.1 Carte
+- Tracé, repères des points d'intérêt, flèche du sens de départ, bouton « Dézoomer » : comme l'application native.
+- Position en direct avec cercle de précision, et bouton « Me centrer ». La carte ne se recentre pas seule après un déplacement manuel.
+- Écran gardé allumé (Screen Wake Lock), désactivable dans les réglages.
+- Messages clairs si la position est refusée ou introuvable. Le GPS fonctionne sans réseau, mais la première position peut être longue.
+
+### 5.2 Profil d'altitude
+SVG, avec le module partagé `elevation.js` : altitudes lissées, couleur selon la pente. Toucher le profil montre l'endroit sur la carte, et la position du marcheur y est reportée. À gérer : altitudes absentes (`null`) et terrain plat, où l'étendue vaut zéro.
+
+### 5.3 Sons et images
+- Un seul lecteur pour toute l'application : lecture, pause, ±15 s, titre sur l'écran verrouillé (Media Session).
+- Le son téléchargé est lu depuis une adresse `blob:` créée à partir du cache. Safari demande les sons par morceaux, et un service worker qui répond mal à ces demandes bloque la lecture.
+
+### 5.4 Partage de position et réglages
+- Partage : même message que l'application native, avec `navigator.share`. À défaut, le texte est copié.
+- Réglages : fond de carte, couleur du tracé (violet, rouge, rose, cyan), flèche, écran allumé, espace occupé par balade, suppression d'une ou de toutes les balades après confirmation. Changer de fond vaut pour les prochains téléchargements ; chaque balade garde le sien.
+
+---
+
+## 6. Limites selon le téléphone
+
+| Sujet | Android (Chrome) | iPhone (Safari) |
+|---|---|---|
+| Installation | Bouton « Installer » dans l'application | Manuelle : Partager, puis « Sur l'écran d'accueil ». L'application affiche la marche à suivre |
+| Stockage | Commun au navigateur et à l'application installée | **Séparé** : ce qui est téléchargé dans Safari n'apparaît pas dans l'application installée |
+| Conservation | Durable si `persist()` est accordé | Dans Safari, effacement possible après sept jours d'utilisation sans visite du site. Une application installée obtient plus facilement un stockage durable |
+| Place disponible | Jusqu'à 60 % du disque | Environ 60 % du disque |
+| GPS écran éteint | Non garanti | Non garanti |
+
+**iPhone sans installation : avertir et laisser télécharger.** Avant le premier téléchargement dans Safari, un message explique que :
+- la balade pourra être effacée si le site n'est pas ouvert pendant plusieurs jours ;
+- elle ne sera pas visible dans l'application, si on l'installe ensuite.
+
+Deux boutons : « Voir comment installer » et « Télécharger quand même ». L'avertissement ne revient pas à chaque balade, mais un rappel discret reste sur l'accueil.
+
+La lecture audio écran verrouillé et la durée réelle de conservation ne sont **pas confirmées par la documentation** : elles seront vérifiées pendant les essais sur iPhone (§9).
+
+---
+
+## 7. Modifications techniques
+
+### 7.1 Manifeste et icônes
+[public/manifest.json](public/manifest.json) est déjà lié par toutes les pages, mais désigne l'accueil du site. Il devient celui de l'application : `id`, `start_url` et `scope` à `/app/`. À ajouter : une icône `maskable`, une `apple-touch-icon` de 180 px et des captures d'écran. `background_color`, aujourd'hui rouge vif, prend la couleur de fond de l'application. Le lien vers la version Play Store reste.
+
+### 7.2 Build ([scripts/build.mjs](scripts/build.mjs))
+- `app` dans `bundles`, et `app` dans `stylesheets` ;
+- une cible `sw`, **exécutée après toutes les autres**, car elle calcule l'empreinte de leurs résultats. Les cibles tournent aujourd'hui toutes en parallèle. Sortie : `public/app/sw.js`, ajoutée au `.gitignore` ;
+- avec `--watch`, le service worker n'est pas enregistré, sauf demande explicite : il masquerait les changements.
+
+### 7.3 Serveur
+- `routes/app.js` : la coquille seulement, montée avant les sessions pour ne pas en créer une par visiteur. Les données viennent des routes du site (§2.2) ;
+- `/app/sw.js` servi avant `express.static`, qui le garderait trois jours ;
+- Caddy transmet déjà `/app/` à Node : seule la redirection de `www` est à ajouter.
+
+### 7.4 Statistiques
+Les téléchargements de l'application native sont comptés sur les demandes de ZIP. L'application web signale la fin d'un téléchargement par `POST /rando/<id>/telechargement`, compté sous `<id>-pwa`. Le courriel hebdomadaire ([tasks/send-stats.js](tasks/send-stats.js)) reçoit une colonne. Aucune donnée personnelle, et la position ne quitte jamais le téléphone, sauf partage volontaire.
+
+[public/regles-de-confidentialite.html](public/regles-de-confidentialite.html) est à compléter : position, stockage local, et adresse IP vue par les fournisseurs de cartes.
+
+---
+
+## 8. Phases
+
+Chaque phase peut être mise en ligne seule. Le lien vers `/app/` n'apparaît sur le site qu'à la phase 7.
+
+### Phase 1 : socle et essai sur Android
+Manifeste, coquille, service worker, build, redirection `www`. Une balade fixe est téléchargée avec sa carte et ses sons.
+**Terminée quand** : en mode avion, sur un téléphone Android avec Chrome, l'application installée s'ouvre, affiche la carte et la position, et lit un son, y compris écran verrouillé. Une adresse de test est alors donnée pour les premiers essais sur iPhone, qui ne bloquent pas la suite.
+
+### Phase 2 : code partagé
+Extraction des modules du §2.2, et passage de `/rando/` et de la fiche publique sur ces modules. Plotly est retiré.
+**Terminée quand** : `/rando/` et les fiches publiques se comportent comme avant, et le profil donne les mêmes altitudes et la même distance qu'avec Plotly.
+
+### Phase 3 : téléchargement
+`fichiers.json`, enveloppe convexe, stockage, progression, annulation, reprise, suppression, choix des fonds.
+**Terminée quand** : couper le réseau au milieu, fermer l'application, puis reprendre donne une balade complète ; tout l'intérieur de la boucle s'affiche en mode avion ; un téléphone presque plein affiche un message compréhensible.
+
+### Phase 4 : la balade
+Fiche, carte, points d'intérêt, lecteur, profil d'altitude.
+**Terminée quand** : une vraie balade commentée a été faite en mode avion du début à la fin, avec un relevé de la batterie.
+
+### Phase 5 : liste et carte des balades
+Écran `/rando/` dans l'application, puis améliorations du §4.
+**Terminée quand** : la recherche et les filtres fonctionnent sans réseau dans l'application.
+
+### Phase 6 : accueil, réglages, partage, informations
+**Terminée quand** : chaque ligne du tableau §1 est couverte.
+
+### Phase 7 : ouverture au public
+Bouton sur les fiches publiques, page d'installation, menu, lien sur `app.decouverto.fr`, statistiques, règles de confidentialité, message à OpenTopoMap pour signaler l'usage, comme il le demande.
+
+---
+
+## 9. Vérifications
+
+- **Application : Chrome seulement**, sur Android, dans l'onglet et installée. Entre deux essais sur téléphone, Chrome sur ordinateur avec un écran simulé de 360 et 430 px.
+- **iPhone : essais faits par Cédric**, en détail. À vérifier en priorité : son avec l'écran verrouillé, position, installation, avertissement dans Safari, balades encore présentes après plusieurs jours.
+- **Pages publiques modifiées par le code partagé** (`/`, `/rando/`, fiches) : Chrome, et Firefox en thème sombre, car leurs visiteurs utilisent tous les navigateurs.
+- **Enveloppe convexe** : test automatique sur les 1482 balades. Chaque point du tracé et chaque tuile de l'intérieur sont couverts.
+- **Balades types** : une courte commentée, une sans altitudes, une de plus de 20 km, la plus lourde (25 Mo), celle qui a le plus de tuiles (`94jt3LZ`, 81 km, 3 177 tuiles), une boucle large et une balade en aller simple.
+- **Mise à jour** : publier une nouvelle version avec des balades téléchargées. Elles doivent toutes être encore là.
+- **Accessibilité** : clavier, lecteur d'écran, textes agrandis, contraste en plein soleil.
+- Le GPS et le service worker exigent HTTPS, sauf sur `localhost`. Les essais sur téléphone demandent donc une adresse de test en HTTPS.
+
+---
+
+## 10. Décisions et questions
+
+### Décisions prises (2026-12-31)
+- Adresse : `decouverto.fr/app/`.
+- L'application web complète l'application native.
+- Fonds de carte : les mêmes choix que l'application native, **OpenTopoMap par défaut**.
+- Thunderforest : en ligne seulement, sans téléchargement, pour rester sur l'offre gratuite.
+- Carte téléchargée : enveloppe convexe du tracé, avec une tuile de marge.
+- Code partagé avec le site autant que possible, côté serveur en priorité.
+- iPhone sans installation : avertir, puis laisser télécharger.
+- `app.decouverto.fr` propose aussi l'application web, utilisable sans installation. Écrans optimisés pour le téléphone.
+- Essais : Chrome sur Android pour le développement, iPhone par Cédric.
+- Première version : profil d'altitude, recherche sur carte, réglages et partage de position compris.
+- Liste et exploration : sur la base de `/rando/`, améliorée.
+
+### Questions ouvertes
+1. **OpenStreetMap et OpenStreetMap DE.** Le premier interdit le téléchargement, le second ne le souhaite pas, et un blocage toucherait aussi les cartes de `/rando/`. Proposition : les passer « en ligne uniquement », comme Thunderforest. OpenTopoMap et CyclOSM resteraient téléchargeables.
+2. **Page `app.decouverto.fr`.** Où se trouve sa source ?
+
+---
+
+## 11. Fichiers concernés
+
+| Fichier | Changement |
+|---|---|
+| `routes/app.js` | Nouveau : coquille de l'application |
+| `libs/walk-files.js` | Nouveau : fichiers d'une balade, pour l'application et la fiche publique |
+| `routes/index.js` | Modifié : `fichiers.json`, compteur de téléchargements, lecture de `index.json` |
+| `views/app.ejs`, `views/includes/walks-browser.ejs` | Nouveaux : coquille, écran partagé |
+| `public/javascripts/app/` | Nouveau : routeur, écrans, téléchargement, enveloppe convexe, stockage, lecteur |
+| `public/javascripts/app/sw.js` | Nouveau : source du service worker |
+| `public/javascripts/shared/` : `walks-browser.js`, `walk-map.js`, `elevation.js`, `map-sources.js`, `distance.js` | Nouveaux : code partagé (§2.2) |
+| `public/stylesheets/app.css` | Nouveau |
+| `app.js`, `Caddyfile`, `scripts/build.mjs`, `.gitignore` | Modifiés |
+| `public/manifest.json`, `public/icons/` | Modifiés |
+| `public/javascripts/rando/index.js`, `preview/index.js`, `home/nearby.js`, `shared/walks-map.js`, `views/walks.ejs` | Modifiés : utilisent le code partagé |
+| `public/javascripts/plotly.js` | Supprimé, une fois le profil partagé en place |
+| `views/preview.ejs`, `views/install-doc.ejs`, `views/includes/nav-bar.ejs` | Modifiés : liens vers l'application |
+| `bin/decouverto-website`, `tasks/send-stats.js` | Modifiés : statistiques |
+
+---
+
+## 12. Sources
+
+- Cartes : [OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/), [OpenStreetMap DE](https://openstreetmap.de/germanstyle/), [OpenTopoMap](https://opentopomap.org/about), [Thunderforest, conditions](https://www.thunderforest.com/terms/) et [tarifs](https://www.thunderforest.com/pricing/), [OpenStreetMap France](https://www.openstreetmap.fr/usage/), [limites d'usage IGN](https://cartes.gouv.fr/aide/fr/guides-utilisateur/utiliser-les-services-de-la-geoplateforme/limites-d-usage/)
+- Stockage : [WebKit](https://webkit.org/blog/14403/updates-to-storage-policy/), [MDN](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria), [stockage séparé sur iPhone, WebKit 181849](https://bugs.webkit.org/show_bug.cgi?id=181849)
+- Sons et service worker : [web.dev](https://web.dev/articles/sw-range-requests), [WebKit 184447](https://bugs.webkit.org/show_bug.cgi?id=184447)
